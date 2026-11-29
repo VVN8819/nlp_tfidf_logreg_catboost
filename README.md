@@ -28,14 +28,15 @@
 - [x] Convolutional Neural Network (CNN) class with Dropout (`bj_models_dl.py`)
 - [x] Model training and comparison (CNN vs TF-IDF vs E5 Embeddings) (`ek_train_cnn.py`)
 - [x] Inference Deep Learning (CNN) (`el_run_inference_cnn.py`)
-- [x] Word2Vec training (`em_train_word2vec.py`)
-- [x] Exploratory Data Analysis (EDA) for Word2Vec
+- [x] Word2Vec model training (`em_train_word2vec.py`)
+- [x] EDA for Word2Vec embeddings
 - [x] Word2Vec visualization with PCA
 - [x] Word2Vec visualization with t-SNE
 - [x] Word2Vec visualization with UMAP
-- [x] Extracting Word2Vec embeddings (`en_extract_w2v_embeddings.py`)
-- [x] Training LR model on 128-dimensional features of Word2Vec (`eo_train_w2v_lr.py`)
-- [ ] Inference Word2Vec (`ep_run_inference_w2v.py`)
+- [x] Word2Vec embeddings extraction (`en_extract_w2v_embeddings.py`)
+- [x] Word2Vec + Logistic Regression training (`eo_train_w2v_lr.py`)
+- [x] Word2Vec + Logistic Regression inference (`ep_run_inference_w2v.py`)
+- [ ] Word2Vec + LSTM (frozen embeddings)
 - [ ] Final documentation
 
 # Sports Text Classifier 
@@ -47,7 +48,7 @@ Implemented models:
 - TF-IDF (Logistic Regression, CatBoost, CatBoost + TruncatedSVD)
 - Pretrained Embeddings (Logistic Regression, CatBoost)
 - Deep Learning (FCN, RNN, CNN)
-- Word2Vec (RNN)
+- Word2Vec (Logistic Regression, RNN)
 
 ## Fast start
 
@@ -89,9 +90,6 @@ python e_scripts/ei_train_bilstm_rnn.py
 # Training CNN
 python e_scripts/ek_train_cnn.py
 
-# Training Word2Vec
-python e_scripts/em_train_word2vec.py
-
 # Testing inference (prediction on new data)
 # Testing the TF-IDF pipeline
 python e_scripts/ec_run_inference.py
@@ -107,10 +105,23 @@ python e_scripts/ej_run_inference_rnn.py
 
 # Testing Deep Learning (CNN) model inference
 python e_scripts/el_run_inference_cnn.py
+
+# Training Word2Vec + Logistic Regression:
+# 1. Train Word2Vec model on sports texts
+python e_scripts/em_train_word2vec.py
+
+# 2. Extract embeddings (mean pooling)
+python e_scripts/en_extract_w2v_embeddings.py
+
+# 3. Training Word2Vec + Logistic Regression
+python e_scripts/eo_train_w2v_lr.py
+
+# 4. Testing Word2Vec + Logistic Regression model inference
+python e_scripts/ep_run_inference_w2v.py
 ```
 
 ## Project Architecture
-During the study, 8 different pipelines were tested, ranging from classical machine learning to modern deep learning architectures, which are compared based on accuracy, training speed, and inference quality.
+During the study, 8 different pipelines were tested, ranging from classical machine learning to modern deep learning architectures, which are compared based on Accuracy, Training speed, and Inference quality.
 
 ## Architecture TF-IDF + TruncatedSVD
 ```mermaid
@@ -320,6 +331,60 @@ graph TD
     RunInferenceCNN -.->|"15. Category + Confidence"| RunInferenceCNN
 ```
 
+## Architecture Word2Vec (LR)
+```mermaid
+graph TD
+    %% Стили
+    classDef data fill:#f9f2f4,stroke:#c7254e,stroke-width:2px,rx:5,ry:5
+    classDef module fill:#e8f4f8,stroke:#2980b9,stroke-width:2px,rx:5,ry:5
+    classDef script fill:#fff2cc,stroke:#d6b656,stroke-width:2px,rx:5,ry:5
+    classDef model fill:#e2f0d9,stroke:#548235,stroke-width:2px,rx:5,ry:5
+    classDef notebook fill:#f0e6ff,stroke:#8e44ad,stroke-width:2px,rx:5,ry:5
+
+    %% Узлы: Данные
+    ProcessedData[(" a_data/ab_processed/<br/>preprocessed_train.csv")]:::data
+    W2VModel[(" d_models/<br/>word2vec_sports.model<br/>(18,719 words, 128-dim)")]:::model
+    EmbeddedData[(" a_data/ab_processed/<br/>w2v_embedded_train.csv<br/>(128 features)")]:::data
+
+    %% Узлы: Модули (b_scr)
+    Preprocessing[" b_scr/bc_preprocessing.py<br/>Cleaning + lemmatization<br/>(spaCy + NLTK)"]:::module
+    Models[" b_scr/be_models.py<br/>Logistic Regression<br/>(train_logistic_regression_w2v)"]:::module
+
+    %% Узлы: Скрипты (e_scripts)
+    TrainW2V[" e_scripts/em_train_word2vec.py"]:::script
+    ExtractW2V[" e_scripts/en_extract_w2v_embeddings.py"]:::script
+    TrainLR[" e_scripts/eo_train_w2v_lr.py"]:::script
+    RunInferenceW2V[" e_scripts/ep_run_inference_w2v.py"]:::script
+
+    %% Узлы: Артефакты (d_models)
+    SavedModelsW2V[(" d_models/<br/>w2v_logistic_regression.joblib")]:::model
+
+    %% ===== ПОТОК ДАННЫХ: ОБУЧЕНИЕ WORD2VEC =====
+    ProcessedData -->|"1. Reading cleaned texts"| TrainW2V
+    TrainW2V -->|"2. Training Word2Vec<br/>(Skip-Gram, window=5)"| W2VModel
+    W2VModel -->|"3. Saving model<br/>(18,719 words)"| W2VModel
+
+    %% ===== ПОТОК ДАННЫХ: ИЗВЛЕЧЕНИЕ ЭМБЕДДИНГОВ =====
+    ProcessedData -->|"4. Reading cleaned texts"| ExtractW2V
+    W2VModel -->|"5. Loading Word2Vec<br/>(lookup table)"| ExtractW2V
+    ExtractW2V -->|"6. Mean pooling<br/>(word vectors → text vector)"| EmbeddedData
+
+    %% ===== ПОТОК ДАННЫХ: ОБУЧЕНИЕ LR =====
+    EmbeddedData -->|"7. Reading w2v_embedded_train.csv<br/>(128 features)"| TrainLR
+    TrainLR -->|"8. Splitting train/val<br/>(stratified)"| Models
+    Models -->|"9. Training Logistic Regression<br/>on dense embeddings"| SavedModelsW2V
+
+    %% ===== ПОТОК ДАННЫХ: ИНФЕРЕНС =====
+    RunInferenceW2V -.->|"Receives new raw text"| Preprocessing
+    Preprocessing -.->|"10. preprocess_text()"| RunInferenceW2V
+    RunInferenceW2V -.->|"11. Load word2vec_sports.model"| W2VModel
+    W2VModel -.->|"12. Word vectors<br/>(mean pooling)"| RunInferenceW2V
+    RunInferenceW2V -.->|"13. 128-dim vector"| RunInferenceW2V
+    RunInferenceW2V -.->|"14. Load w2v_logistic_regression.joblib"| SavedModelsW2V
+    SavedModelsW2V -.->|"15. predict_proba()"| RunInferenceW2V
+    RunInferenceW2V -.->|"16. Category + Confidence"| RunInferenceW2V
+```
+
 ## Project structure
 ```bash
 nlp_tfidf_logreg_catboost/
@@ -329,7 +394,8 @@ nlp_tfidf_logreg_catboost/
 │   │   └── train.csv                   # Original dataset from Kaggle (38,740 rows)
 │   ├── ab_processed/                # Processed data
 │   │   ├── preprocessed_train.csv      # Cleaned text after preprocessing
-│   │   └── embedded_train.csv          # text + 384 columns of embeddings
+│   │   ├── embedded_train.csv          # E5 embeddings (384 features)
+│   │   └── w2v_embedded_train.csv      # Word2Vec embeddings (128 features)
 │   └── ac_eda_data/                 # Distribution analysis
 │       ├── text_category_counts.csv    # Text distribution by categories
 │       └── word_category_counts.csv    # Word distribution by categories
@@ -339,7 +405,7 @@ nlp_tfidf_logreg_catboost/
 │   ├── bb_data_loader.py               # Raw data loading and validation
 │   ├── bc_preprocessing.py             # Text cleaning and lemmatization (spaCy + NLTK)
 │   ├── bd_feature_extraction.py        # Feature extraction (TF-IDF + TruncatedSVD)
-│   ├── be_models.py                    # Model training (Logistic Regression, CatBoost)
+│   ├── be_models.py                    # Model training (Logistic Regression, CatBoost, Word2Vec)
 │   ├── bf_inference.py                 # Inference: making predictions on new data
 │   ├── bg_embedding_extractor.py       # Extracting embeddings in batches
 │   ├── bh_inference_embeddings.py      # Embeddings Inference: making predictions on new data
@@ -356,7 +422,7 @@ nlp_tfidf_logreg_catboost/
 │   └── cd_word2vec_exploration.ipynb   # Exploratory Data Analysis (EDA) for Word2Vec
 │
 ├── d_models/                        # Trained models and artifacts
-│   ├── logistic_regression.joblib      # Best-performing model from the TF-IDF (Accuracy: 81.29%)
+│   ├── logistic_regression.joblib      # Best-performing model from the TF-IDF
 │   ├── catboost_model.cbm              # CatBoost model trained on raw TF-IDF features
 │   ├── catboost_model_svd.cbm          # CatBoost trained on features after SVD (150 components)
 │   ├── tfidf_vectorizer.joblib         # TF-IDF vectorizer for inference
@@ -367,7 +433,8 @@ nlp_tfidf_logreg_catboost/
 │   ├── bilstm_vocabulary.pt            # Deep Learning (RNN) mode dictionary and class mapping
 │   ├── cnn_model.pt                    # Deep Learning (CNN) model weights
 │   ├── cnn_vocabulary.pt               # Deep Learning (CNN) mode dictionary and class mapping
-│   └── word2vec_sports.model           # Word2Vec model trained
+│   ├── word2vec_sports.model           # Word2Vec model trained
+│   └── w2v_logistic_regression.joblib  # Word2Vec + LR model trained for inference
 │
 ├──  e_scripts/                       # Entry points
 │   ├── ea_train_logistic_regression.py # Training Logistic Regression
@@ -382,7 +449,10 @@ nlp_tfidf_logreg_catboost/
 │   ├── ej_run_inference_rnn.py         # inference RNN
 │   ├── ek_train_cnn.py                 # training CNN on text data
 │   ├── el_run_inference_cnn.py         # inference CNN
-│   └── em_train_word2vec.py            # training Word2Vec
+│   ├── em_train_word2vec.py            # training Word2Vec
+│   ├── en_extract_w2v_embeddings.py    # Extracting embeddings from cleaned texts
+│   ├── eo_train_w2v_lr.py              # training Word2Vec + LR
+│   └── ep_run_inference_w2v.py         # inference Word2Vec + LR
 │
 ├── plots/                           #  Visualizations from EDA
 │   ├── dl_text_lengths.png             # Text lengths for Deep Learning
@@ -1035,7 +1105,20 @@ UMAP revealed that `Word2Vec` has learned **high-quality embeddings**:
 
 This means that if we feed these embeddings into a **Logistic Regression** model, the model will be able to easily separate the categories based on their distinct clusters.
 
-### Word2Vec Embeddings + Logistic Regression
+### Word2Vec Embeddings. Model training and comparison (Logistic Regression)
+**Word2Vec embeddings extraction**
+```bash
+2026-11-26 02:35:45,033 - INFO - Embeddings extracted: (28619, 128)
+2026-11-26 02:35:49,983 - INFO - Embeddings are saved in: a_data\ab_processed\w2v_embedded_train.csv
+2026-11-26 02:35:49,983 - INFO - File size: 71.62 МБ
+```
+
+**Word2Vec + Logistic Regression**
+```bash
+2026-11-27 02:57:07,267 - INFO - Logistic Regression (W2V) - Accuracy: 0.7916 (79.16%)
+```
+
+**Word2Vec Classification Report**
 ```bash
 2026-11-27 02:57:07,413 - INFO - Classification Report:
               precision    recall  f1-score   support
@@ -1069,6 +1152,44 @@ weighted avg       0.80      0.79      0.79      5724
 3. **Training speed - much faster than BiLSTM**
 `Word2Vec + LR` took **5 seconds** to train, compared to **90 minutes** for `BiLSTM`, while sacrificing only 0.56% in accuracy. This is an ideal trade-off for a production environment.
 
+### Inference analysis
+```bash
+| Test      | Prediction | Confidence | Comment                          |
+|-----------|------------|------------|----------------------------------|
+| Football  | football   | 83.23%     | Best result among all models!    |
+| Tennis    | tennis     | 99.81%     | Near-perfect classification      |
+| Café (OOD)| extreme    | 42.62%     | Below 50% threshold - safe       |
+| Garbage   | Rejected   | 0.00%      | Preprocessing filter worked      |
+```
+
+### Selection of the model after Word2Vec
+Let’s compare this with previous experiments:
+```bash
+| Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
+| Logistic Regression | TF-IDF (N-grams)      | 10 000 | 81.29%         | ~3 sec        | 16.2%     |
+| BiLSTM + Attention  | Word Embeddings       | 256×2  | 79.72%         | ~90 min       | 57.2%     |
+| Logistic Regression | Word2Vec              | 128    | 79.16%         | ~5 sec        | 42.6%     |
+| CNN-1D              | Word Embeddings       | 100    | 78.95%         | ~26 min       | 20.7%     |
+| FCN (PyTorch)       | Word Embeddings       | 100    | 77.62%         | ~30 sec       | 40.9%     |
+| Logistic Regression | E5 Embeddings         | 384    | 75.72%         | ~2 sec        | 14.7%     |
+| CatBoost            | E5 Embeddings         | 384    | 72.01%         | ~3.5 min      | 13.3%     |
+| CatBoost            | TF-IDF + TruncatedSVD | 150    | 69.41%         | ~1.5 min      | -         |
+```
+
+### Key Findings and Model Selection for Production
+1. **Word2Vec + LR - the best balance of Accuracy and Training time**
+- **79.16% Accuracy** with just **5 seconds of Training time**
+- Outperformed **E5 + LR** by 3.44% (79.16% vs 75.72%) - domain-specific embeddings are superior to general-purpose ones
+- Outperformed **FCN** (77.62%) and nearly matched ***CNN** (78.95%), both of which trained their embeddings from scratch
+2. **Word2Vec + LR avoided the "football trap"**
+- **BiLSTM** made a mistake on a text about `football` (predicting `hockey` with 75.43% Confidence)
+- **Word2Vec + LR** classified it correctly with **83.23% Confidence** - the best result among all the models
+- This proves that **simple linear models, when paired with high-quality embeddings**, can be more reliable than complex neural networks
+3. **OOD detection: a trade-off**
+- Word2Vec + LR achieved 42.62% on OOD text - worse than **TF-IDF** (16.2%) and **E5** (14.7%),
+but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
+
+**Conclusion**: For production environments with a strict cutoff threshold (< 30%), it is better to use **TF-IDF or E5**. For a threshold of < 50%, **Word2Vec + LR** is a suitable choice.
 
 ## Tech
 - 'Python 3.10+'

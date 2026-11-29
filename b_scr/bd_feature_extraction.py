@@ -40,18 +40,6 @@ def create_and_save_tfidf(train_text, val_text):
         sublinear_tf=True # Применяем логарифмическое масштабирование частот (улучшает качество)
     )
     
-    # 2. Уменьшение размерности (SVD)
-    #svd = TruncatedSVD(
-     #   n_components=500, # сжимаем 10 000 слов до 500 "скрытых тем"
-      #  random_state=ba_config.RANDOM_SEED
-    #)
-    
-    # 3. Объединяем в пайплайн
-    #pipeline = Pipeline([
-     #   ('tfidf', vectorizer),
-      #  ('svd', svd)
-    #])
-    
     logger.info("Обучение векторизатора на тренировочных данных")
     # ВАЖНО: fit_transform только на train, чтобы не было утечки данных из val!
     X_train = vectorizer.fit_transform(train_text)
@@ -113,11 +101,9 @@ def create_and_save_tfidf_svd(train_text, val_text):
     
     logger.info("Обучение векторизатора на тренировочных данных")
     # ВАЖНО: fit_transform только на train, чтобы не было утечки данных из val!
-    #X_train = vectorizer.fit_transform(train_text)
     X_train = pipeline.fit_transform(train_text)
     
     logger.info("Трансформация валидационных данных")
-    #X_val = vectorizer.transform(val_text)
     X_val = pipeline.transform(val_text)
     
     logger.info(f"Размер словаря (Vocabulary size): {len(vectorizer.vocabulary_)}")
@@ -126,17 +112,11 @@ def create_and_save_tfidf_svd(train_text, val_text):
     
     # Сохраняем ВЕСЬ пайплайн в один файл
     os.makedirs(ba_config.MODELS_PATH, exist_ok=True)
-    # Сохраняем векторизатор на диск (он понадобится для инференса)
-    # vectorizer_path = os.path.join(ba_config.MODELS_PATH, "tfidf_vectorizer.joblib")
     pipeline_path = os.path.join(ba_config.MODELS_PATH, "tfidf_svd_pipeline.joblib")
-    
-    #joblib.dump(vectorizer, vectorizer_path)
-    #logger.info(f"Векторизатор успешно сохранен в: {vectorizer_path}")
     
     joblib.dump(pipeline, pipeline_path)
     logger.info(f"Пайплайн успешно сохранен в: {pipeline_path}")
     
     return pipeline, X_train, X_val
-    #return vectorizer, X_train, X_val
 
 
