@@ -79,7 +79,7 @@ class TextBiLSTM(nn.Module):
     """
     Двунаправленная RNN (BiLSTM) с механизмом Attention и Dropout.
     """
-    def __init__(self, vocab_size, embedding_dim, hidden_dim, num_layers, num_classes, dropout_rate=0.3):
+    def __init__(self, vocab_size, embedding_dim, hidden_dim, num_layers, num_classes, dropout_rate=0.5):
         super().__init__()
         
         # Щит 1: Embedding с ОБЯЗАТЕЛЬНЫМ padding_idx
@@ -203,7 +203,84 @@ class TextCNN(nn.Module):
         out = self.fc(cat) # (batch_size, num_classes)
         
         return out
+
+class TextLSTMFrozen(nn.Module):
+    """
+    BiLSTM с Attention и ЗАМОРОЖЕННЫМИ предобученными эмбеддингами (Word2Vec).
+    
+    Архитектура ИДЕНТИЧНА TextBiLSTM, но embedding слой не обучается.
+    Это позволяет честно сравнить: обучаемые vs замороженные эмбеддинги.
+    
+    Ключевое отличие от TextBiLSTM:
+    - embedding_dim = 128 (из Word2Vec), а не 100 (из конфига)
+    - pretrained_embeddings передаются при инициализации
+    - requires_grad=False для embedding слоя
+    """
+    def __init__(self, vocab_size, embedding_dim, hidden_dim, num_layers,
+                 num_classes, dropout_rate=0.5, pretrained_embeddings=None):
+        super().__init__()
         
+        # Щит 1: Embedding с ОБЯЗАТЕЛЬНЫМ padding_idx
+        self.embedding = nn.Embedding(
+            vocab_size,
+            embedding_dim,
+            padding_idx=ba_config.PAD_IDX
+        )
+        
+        # Замораживаем эмбеддинги (если передали предобученные веса)
+        if pretrained_embeddings is not None:
+            self.embedding.weight = nn.Parameter(pretrained_embeddings, requires_grad=False)
+            print("- Embeddings заморожены (requires_grad=False)")
+        
+        # Dropout применяется к ВЫХОДАМ embedding (не к весам)
+        self.embed_dropout = nn.Dropout(dropout_rate)
+        
+        # Щит 2: BiLSTM (двунаправленный, как в TextBiLSTM)
+        # dropout применяется между слоями, если num_layers > 1
+        self.bilstm = nn.LSTM(
+            input_size=embedding_dim,
+            hidden_size=hidden_dim,
+            num_layers=num_layers,
+            batch_first=True,
+            bidirectional=True,
+            dropout=dropout_rate if num_layers > 1 else 0.0
+        )
+        
+        # Attention принимает размерность * 2, так как LSTM двунаправленный
+        self.attention = Attention(hidden_dim * 2)
+        
+        # Щит 3: Dropout перед финальным классификатором
+        self.fc_dropout = nn.Dropout(dropout_rate)
+        
+        # Финальный слой (Судья)
+        self.fc = nn.Linear(hidden_dim * 2, num_classes)
+        
+    def forward(self, x):
+        # x: (batch_size, seq_length)
+        
+        # 1. Превращаем индексы слов в векторы
+        embedded = self.embedding(x) # (batch_size, seq_length, embedding_dim)
+        
+        # 2. Применяем Dropout к выходам эмбеддинга (не к весам)
+        embedded = self.embed_dropout(embedded)
+        
+        # 3. Пропускаем через BiLSTM
+        # output: (batch_size, seq_length, hidden_dim * 2)
+        output, (hidden, cell) = self.bilstm(embedded)
+        
+        # 4. Attention выделяет контекстный вектор, взвешивая важные слова
+        context_vec = self.attention(output) # (batch_size, hidden_dim * 2)
+        
+        # 5. Применяем Dropout перед классификацией
+        context_vec = self.fc_dropout(context_vec)
+        
+        # 6. Финальное предсказание
+        out = self.fc(context_vec) # (batch_size, num_classes)
+        
+        return out
+        
+
+
         
     
     

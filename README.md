@@ -36,7 +36,7 @@
 - [x] Word2Vec embeddings extraction (`en_extract_w2v_embeddings.py`)
 - [x] Word2Vec + Logistic Regression training (`eo_train_w2v_lr.py`)
 - [x] Word2Vec + Logistic Regression inference (`ep_run_inference_w2v.py`)
-- [ ] Word2Vec + LSTM (frozen embeddings)
+- [x] Word2Vec + LSTM (frozen embeddings) training (`eq_train_w2v_lstm.py`)
 - [ ] Final documentation
 
 # Sports Text Classifier 
