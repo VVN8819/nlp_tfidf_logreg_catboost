@@ -37,6 +37,7 @@
 - [x] Word2Vec + Logistic Regression training (`eo_train_w2v_lr.py`)
 - [x] Word2Vec + Logistic Regression inference (`ep_run_inference_w2v.py`)
 - [x] Word2Vec + LSTM (frozen embeddings) training (`eq_train_w2v_lstm.py`)
+- [ ] Word2Vec + LSTM (frozen embeddings) inference (`er_run_inference_w2v_lstm.py`)
 - [ ] Final documentation
 
 # Sports Text Classifier 
@@ -116,12 +117,15 @@ python e_scripts/en_extract_w2v_embeddings.py
 # 3. Training Word2Vec + Logistic Regression
 python e_scripts/eo_train_w2v_lr.py
 
-# 4. Testing Word2Vec + Logistic Regression model inference
+# 4. Training Word2Vec + LSTM (frozen embeddings) training
+python e_scripts/eq_train_w2v_lstm.py
+
+# 5. Testing Word2Vec + Logistic Regression model inference
 python e_scripts/ep_run_inference_w2v.py
 ```
 
 ## Project Architecture
-During the study, 8 different pipelines were tested, ranging from classical machine learning to modern deep learning architectures, which are compared based on Accuracy, Training speed, and Inference quality.
+During the study, 9 different pipelines were tested, ranging from classical machine learning to modern deep learning architectures, which are compared based on Accuracy, Training speed, and Inference quality.
 
 ## Architecture TF-IDF + TruncatedSVD
 ```mermaid
@@ -925,8 +929,8 @@ Let’s compare this with previous experiments:
 - And they contain **one-third the number of parameters** (1.16M vs. 3.32M).
 3. **Why are CNNs superior to FCNs?** Their convolutional filters (kernel sizes of 3, 4, and 5) successfully learned to identify stable phrases - or n-grams - such as "сборная России", "Большой шлем", or "рекордную скорость" while effectively ignoring the order of the remaining words.
 ```bash
-2026-11-15 21:20:57,010 - INFO - Запуск обучения
- - Начало обучения на устройстве: CPU
+2026-11-15 21:20:57,010 - INFO - Training
+ - Device: CPU
  - Epoch 1: New record! Val Loss: 2.2611, Val Acc: 0.3781
  - Epoch 2: New record! Val Loss: 1.9595, Val Acc: 0.4259
  - Epoch 3: New record! Val Loss: 1.7164, Val Acc: 0.5287
@@ -1190,6 +1194,44 @@ Let’s compare this with previous experiments:
 but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
 
 **Conclusion**: For production environments with a strict cutoff threshold (< 30%), it is better to use **TF-IDF or E5**. For a threshold of < 50%, **Word2Vec + LR** is a suitable choice.
+
+### Word2Vec Embeddings. Model training and comparison (LSTM (frozen embeddings))
+
+**Key takeaways from LSTM training:**
+1. **Frozen domain-specific embeddings > Trainable embeddings**
+`Word2Vec + LSTM` (82.74%) **outperformed** `BiLSTM` with trainable embeddings (79.72%) by +3.02%. This demonstrates that embeddings pre-trained on domain-specific data are more robust and less prone to overfit
+2. **Word2Vec + LSTM - the new leader**
+The model **outperformed** even `TF-IDF + LR` (81.29%), which had been considered an unbeatable baseline. This demonstrates that combining domain-specific embeddings with a powerful architecture can yield better results than simple frequency-based methods.
+3. **Training Efficiency**
+Although the model took 73 minutes to train (compared to 90 minutes for the BiLSTM), it yielded a 3% better result. Freezing 35% of the parameters accelerated the training process and reduced the risk of overfitting.
+
+```bash
+2026-12-01 02:09:43,286 - INFO -    Training
+ - Device: CPU
+ - Epoch 1: New record! Val Loss: 0.7350, Val Acc: 0.7752
+ - Epoch 2: New record! Val Loss: 0.6808, Val Acc: 0.7921
+ - Epoch 3: New record! Val Loss: 0.6348, Val Acc: 0.8028
+ - Epoch 4: New record! Val Loss: 0.6156, Val Acc: 0.8071
+ - Epoch 5: New record! Val Loss: 0.6048, Val Acc: 0.8155
+ - Epoch 6: No improvement (1/3)
+ - Epoch 7: New record! Val Loss: 0.5860, Val Acc: 0.8167
+ - Epoch 8: New record! Val Loss: 0.5845, Val Acc: 0.8138
+ - Epoch 9: New record! Val Loss: 0.5829, Val Acc: 0.8178
+ - Epoch 10: New record! Val Loss: 0.5728, Val Acc: 0.8188
+ - Epoch 11: No improvement (1/3)
+ - Epoch 12: No improvement (2/3)
+ - Epoch 13: New record! Val Loss: 0.5637, Val Acc: 0.8258
+ - Epoch 14: New record! Val Loss: 0.5572, Val Acc: 0.8253
+ - Epoch 15: No improvement (1/3)
+ - Epoch 16: No improvement (2/3)
+ - Epoch 17: No improvement (3/3)
+ - Early Stopping triggered at epoch 17.
+ - The best weights were from the epoch 14 with Val Loss: 0.5572
+```
+
+![Статистика обучения](plots/w2v_lstm_training_history.png)
+
+**Final accuracy (Word2Vec Embeddings + LSTM (frozen embeddings))**: 82.74%
 
 ## Tech
 - 'Python 3.10+'
