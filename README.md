@@ -49,7 +49,7 @@ Implemented models:
 - TF-IDF (Logistic Regression, CatBoost, CatBoost + TruncatedSVD)
 - Pretrained Embeddings (Logistic Regression, CatBoost)
 - Deep Learning (FCN, RNN, CNN)
-- Word2Vec (Logistic Regression, RNN)
+- Word2Vec (Logistic Regression, LSTM (frozen embeddings))
 
 ## Fast start
 
@@ -122,10 +122,13 @@ python e_scripts/eq_train_w2v_lstm.py
 
 # 5. Testing Word2Vec + Logistic Regression model inference
 python e_scripts/ep_run_inference_w2v.py
+
+# 6. Testing Word2Vec + LSTM (frozen embeddings) model inference
+python e_scripts/er_run_inference_w2v_lstm.py
 ```
 
 ## Project Architecture
-During the study, 9 different pipelines were tested, ranging from classical machine learning to modern deep learning architectures, which are compared based on Accuracy, Training speed, and Inference quality.
+During the study, 9 different pipelines were tested, ranging from classical machine learning, modern deep learning architectures, frozen embeddings, which are compared based on Accuracy, Training speed, and Inference quality.
 
 ## Architecture TF-IDF + TruncatedSVD
 ```mermaid
@@ -335,7 +338,7 @@ graph TD
     RunInferenceCNN -.->|"15. Category + Confidence"| RunInferenceCNN
 ```
 
-## Architecture Word2Vec (LR)
+## Architecture Word2Vec (LR + BiLSTM)
 ```mermaid
 graph TD
     %% Стили
@@ -345,48 +348,74 @@ graph TD
     classDef model fill:#e2f0d9,stroke:#548235,stroke-width:2px,rx:5,ry:5
     classDef notebook fill:#f0e6ff,stroke:#8e44ad,stroke-width:2px,rx:5,ry:5
 
-    %% Узлы: Данные
+    %% ===== УЗЛЫ: ДАННЫЕ =====
     ProcessedData[(" a_data/ab_processed/<br/>preprocessed_train.csv")]:::data
     W2VModel[(" d_models/<br/>word2vec_sports.model<br/>(18,719 words, 128-dim)")]:::model
-    EmbeddedData[(" a_data/ab_processed/<br/>w2v_embedded_train.csv<br/>(128 features)")]:::data
+    EmbeddedDataLR[(" a_data/ab_processed/<br/>w2v_embedded_train.csv<br/>(128 features)")]:::data
 
-    %% Узлы: Модули (b_scr)
+    %% ===== УЗЛЫ: МОДУЛИ (b_scr) =====
     Preprocessing[" b_scr/bc_preprocessing.py<br/>Cleaning + lemmatization<br/>(spaCy + NLTK)"]:::module
-    Models[" b_scr/be_models.py<br/>Logistic Regression<br/>(train_logistic_regression_w2v)"]:::module
+    DataLoader[" b_scr/bi_data_loader_dl.py<br/>Vocabulary, Padding, Truncation<br/>(Text → Tensors)"]:::module
+    ModelsLR[" b_scr/be_models.py<br/>Logistic Regression<br/>(train_logistic_regression_w2v)"]:::module
+    ModelsDL[" b_scr/bj_models_dl.py<br/>TextLSTMFrozen:<br/>Frozen Embeddings → BiLSTM<br/>→ Attention → FC"]:::module
+    TrainingUtils[" b_scr/bk_training_utils.py<br/>Universal training loop<br/>+ Early Stopping"]:::module
 
-    %% Узлы: Скрипты (e_scripts)
+    %% ===== УЗЛЫ: СКРИПТЫ (e_scripts) =====
     TrainW2V[" e_scripts/em_train_word2vec.py"]:::script
     ExtractW2V[" e_scripts/en_extract_w2v_embeddings.py"]:::script
     TrainLR[" e_scripts/eo_train_w2v_lr.py"]:::script
-    RunInferenceW2V[" e_scripts/ep_run_inference_w2v.py"]:::script
+    TrainBiLSTM[" e_scripts/eq_train_w2v_lstm.py"]:::script
+    RunInferenceLR[" e_scripts/ep_run_inference_w2v.py"]:::script
+    RunInferenceBiLSTM[" e_scripts/er_run_inference_w2v_lstm.py"]:::script
 
-    %% Узлы: Артефакты (d_models)
-    SavedModelsW2V[(" d_models/<br/>w2v_logistic_regression.joblib")]:::model
+    %% ===== УЗЛЫ: АРТЕФАКТЫ (d_models) =====
+    SavedModelsLR[(" d_models/<br/>w2v_logistic_regression.joblib")]:::model
+    SavedModelsBiLSTM[(" d_models/<br/>w2v_lstm_model.pt<br/>w2v_lstm_vocabulary.pt")]:::model
 
-    %% ===== ПОТОК ДАННЫХ: ОБУЧЕНИЕ WORD2VEC =====
+    %% ===== ПОТОК 1: ОБУЧЕНИЕ WORD2VEC (общий для обоих пайплайнов) =====
     ProcessedData -->|"1. Reading cleaned texts"| TrainW2V
     TrainW2V -->|"2. Training Word2Vec<br/>(Skip-Gram, window=5)"| W2VModel
     W2VModel -->|"3. Saving model<br/>(18,719 words)"| W2VModel
 
-    %% ===== ПОТОК ДАННЫХ: ИЗВЛЕЧЕНИЕ ЭМБЕДДИНГОВ =====
+    %% ===== ПОТОК 2А: WORD2VEC + LOGISTIC REGRESSION =====
     ProcessedData -->|"4. Reading cleaned texts"| ExtractW2V
     W2VModel -->|"5. Loading Word2Vec<br/>(lookup table)"| ExtractW2V
-    ExtractW2V -->|"6. Mean pooling<br/>(word vectors → text vector)"| EmbeddedData
+    ExtractW2V -->|"6. Mean pooling<br/>(word vectors → text vector)"| EmbeddedDataLR
+    EmbeddedDataLR -->|"7. Reading w2v_embedded_train.csv<br/>(128 features)"| TrainLR
+    TrainLR -->|"8. Splitting train/val<br/>(stratified)"| ModelsLR
+    ModelsLR -->|"9. Training Logistic Regression<br/>on dense embeddings"| SavedModelsLR
 
-    %% ===== ПОТОК ДАННЫХ: ОБУЧЕНИЕ LR =====
-    EmbeddedData -->|"7. Reading w2v_embedded_train.csv<br/>(128 features)"| TrainLR
-    TrainLR -->|"8. Splitting train/val<br/>(stratified)"| Models
-    Models -->|"9. Training Logistic Regression<br/>on dense embeddings"| SavedModelsW2V
+    %% ===== ПОТОК 2Б: WORD2VEC + BiLSTM (ЗАМОРОЖЕННЫЕ ЭМБЕДДИНГИ) =====
+    ProcessedData -->|"10. Reading cleaned texts"| TrainBiLSTM
+    TrainBiLSTM -->|"11. Loading Word2Vec<br/>(for embeddings)"| W2VModel
+    W2VModel -->|"12. Creating embedding matrix<br/>(vocab_size × 128)"| TrainBiLSTM
+    TrainBiLSTM -->|"13. Building Vocabulary &<br/>Padding/Truncation"| DataLoader
+    DataLoader -->|"14. Creating PyTorch DataLoaders"| TrainBiLSTM
+    TrainBiLSTM -->|"15. Initializing TextLSTMFrozen<br/>(frozen embeddings)"| ModelsDL
+    ModelsDL -->|"16. Forward/Backward pass<br/>(only LSTM + Attention + FC)"| TrainingUtils
+    TrainingUtils -->|"17. Saving best weights & vocab"| SavedModelsBiLSTM
 
-    %% ===== ПОТОК ДАННЫХ: ИНФЕРЕНС =====
-    RunInferenceW2V -.->|"Receives new raw text"| Preprocessing
-    Preprocessing -.->|"10. preprocess_text()"| RunInferenceW2V
-    RunInferenceW2V -.->|"11. Load word2vec_sports.model"| W2VModel
-    W2VModel -.->|"12. Word vectors<br/>(mean pooling)"| RunInferenceW2V
-    RunInferenceW2V -.->|"13. 128-dim vector"| RunInferenceW2V
-    RunInferenceW2V -.->|"14. Load w2v_logistic_regression.joblib"| SavedModelsW2V
-    SavedModelsW2V -.->|"15. predict_proba()"| RunInferenceW2V
-    RunInferenceW2V -.->|"16. Category + Confidence"| RunInferenceW2V
+    %% ===== ПОТОК 3А: ИНФЕРЕНС WORD2VEC + LR =====
+    RunInferenceLR -.->|"Receives new raw text"| Preprocessing
+    Preprocessing -.->|"18. preprocess_text()"| RunInferenceLR
+    RunInferenceLR -.->|"19. Load word2vec_sports.model"| W2VModel
+    W2VModel -.->|"20. Word vectors<br/>(mean pooling)"| RunInferenceLR
+    RunInferenceLR -.->|"21. 128-dim vector"| RunInferenceLR
+    RunInferenceLR -.->|"22. Load w2v_logistic_regression.joblib"| SavedModelsLR
+    SavedModelsLR -.->|"23. predict_proba()"| RunInferenceLR
+    RunInferenceLR -.->|"24. Category + Confidence"| RunInferenceLR
+
+    %% ===== ПОТОК 3Б: ИНФЕРЕНС WORD2VEC + BiLSTM =====
+    RunInferenceBiLSTM -.->|"Receives new raw text"| Preprocessing
+    Preprocessing -.->|"25. preprocess_text()"| RunInferenceBiLSTM
+    RunInferenceBiLSTM -.->|"26. Load word2vec_sports.model<br/>(for embedding matrix)"| W2VModel
+    W2VModel -.->|"27. Create embedding matrix<br/>(vocab_size × 128)"| RunInferenceBiLSTM
+    RunInferenceBiLSTM -.->|"28. Load w2v_lstm_vocabulary.pt"| SavedModelsBiLSTM
+    SavedModelsBiLSTM -.->|"29. Tokenize, Pad, Truncate<br/>(to MAX_SEQ_LENGTH)"| DataLoader
+    DataLoader -.->|"30. PyTorch Tensor [1, 128]"| RunInferenceBiLSTM
+    RunInferenceBiLSTM -.->|"31. Load w2v_lstm_model.pt"| SavedModelsBiLSTM
+    SavedModelsBiLSTM -.->|"32. model.forward() + Softmax"| RunInferenceBiLSTM
+    RunInferenceBiLSTM -.->|"33. Category + Confidence"| RunInferenceBiLSTM
 ```
 
 ## Project structure
@@ -438,7 +467,9 @@ nlp_tfidf_logreg_catboost/
 │   ├── cnn_model.pt                    # Deep Learning (CNN) model weights
 │   ├── cnn_vocabulary.pt               # Deep Learning (CNN) mode dictionary and class mapping
 │   ├── word2vec_sports.model           # Word2Vec model trained
-│   └── w2v_logistic_regression.joblib  # Word2Vec + LR model trained for inference
+│   ├── w2v_logistic_regression.joblib  # Word2Vec + LR model trained for inference
+│   ├── w2v_lstm_model.pt               # Word2Vec + LSTM model weights
+│   └── w2v_lstm_vocabulary.pt          # Word2Vec + LSTM mode dictionary and class mapping
 │
 ├──  e_scripts/                       # Entry points
 │   ├── ea_train_logistic_regression.py # Training Logistic Regression
@@ -456,7 +487,9 @@ nlp_tfidf_logreg_catboost/
 │   ├── em_train_word2vec.py            # training Word2Vec
 │   ├── en_extract_w2v_embeddings.py    # Extracting embeddings from cleaned texts
 │   ├── eo_train_w2v_lr.py              # training Word2Vec + LR
-│   └── ep_run_inference_w2v.py         # inference Word2Vec + LR
+│   ├── ep_run_inference_w2v.py         # inference Word2Vec + LR
+│   ├── eq_train_w2v_lstm.py            # training Word2Vec + LSTM
+│   └── er_run_inference_w2v_lstm.py    # inference Word2Vec + LSTM
 │
 ├── plots/                           #  Visualizations from EDA
 │   ├── dl_text_lengths.png             # Text lengths for Deep Learning
@@ -469,14 +502,15 @@ nlp_tfidf_logreg_catboost/
 │   ├── image-3.png                     # Top 15 words in the 'football' category
 │   ├── image-4.png                     # Top 20 words (after cleaning)
 │   ├── image-5.png                     # Text lengths (after cleaning)
-│   └── image.png                       # Category distribution
+│   ├── image.png                       # Category distribution
 │   ├── w2v_pca_2d.html                 # Word2Vec Embeddings: PCA Visualization
 │   ├── w2v_pca_2d.png                  # Word2Vec Embeddings: PCA Visualization
 │   ├── w2v_tsne_2d.html                # Word2Vec Embeddings: t-SNE Visualization
 │   ├── w2v_tsne_2d.png                 # Word2Vec Embeddings: t-SNE Visualization
 │   ├── w2v_umap_2d.html                # Word2Vec Embeddings: UMAP Visualization
 │   ├── w2v_umap_2d.png                 # Word2Vec Embeddings: UMAP Visualization
-│   └── w2v_vs_tfidf_distribution.png   # Distribution and Lexical uniqueness coefficient
+│   ├── w2v_vs_tfidf_distribution.png   # Distribution and Lexical uniqueness coefficient
+│   └── w2v_lstm_training_history.png   # Cross-Entropy Loss and Classific Accuracy (Word2Vec + LSTM)
 │
 ├── .gitignore                          # Git exclusions (data, cache, logs)
 ├── LICENSE
@@ -1197,14 +1231,6 @@ but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
 
 ### Word2Vec Embeddings. Model training and comparison (LSTM (frozen embeddings))
 
-**Key takeaways from LSTM training:**
-1. **Frozen domain-specific embeddings > Trainable embeddings**
-`Word2Vec + LSTM` (82.74%) **outperformed** `BiLSTM` with trainable embeddings (79.72%) by +3.02%. This demonstrates that embeddings pre-trained on domain-specific data are more robust and less prone to overfit
-2. **Word2Vec + LSTM - the new leader**
-The model **outperformed** even `TF-IDF + LR` (81.29%), which had been considered an unbeatable baseline. This demonstrates that combining domain-specific embeddings with a powerful architecture can yield better results than simple frequency-based methods.
-3. **Training Efficiency**
-Although the model took 73 minutes to train (compared to 90 minutes for the BiLSTM), it yielded a 3% better result. Freezing 35% of the parameters accelerated the training process and reduced the risk of overfitting.
-
 ```bash
 2026-12-01 02:09:43,286 - INFO -    Training
  - Device: CPU
@@ -1232,6 +1258,44 @@ Although the model took 73 minutes to train (compared to 90 minutes for the BiLS
 ![Статистика обучения](plots/w2v_lstm_training_history.png)
 
 **Final accuracy (Word2Vec Embeddings + LSTM (frozen embeddings))**: 82.74%
+
+### Inference analysis
+```bash
+| Test      | Prediction | Confidence | Comment                                                       |
+|-----------|------------|------------|---------------------------------------------------------------|
+| Football  | football   | 96.23%     | Displayed record-breaking confidence                          |
+| Tennis    | tennis     | 99.36%     | Near-perfect classification                                   |
+| Café (OOD)| autosport  | 18.21%     | The model understands that the text does not relate to sports |
+| Garbage   | Rejected   | 0.00%      | Preprocessing filter worked                                   |
+```
+
+### Selection of the model after Word2Vec
+Let’s compare this with previous experiments:
+```bash
+| Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
+| Word2Vec + BiLSTM   | Word2Vec (frozen)     | 128    | 82.74%         | ~73 min       | 18.2%     |
+| Logistic Regression | TF-IDF (N-grams)      | 10 000 | 81.29%         | ~3 sec        | 16.2%     |
+| BiLSTM + Attention  | Word Embeddings       | 256×2  | 79.72%         | ~90 min       | 57.2%     |
+| Logistic Regression | Word2Vec              | 128    | 79.16%         | ~5 sec        | 42.6%     |
+| CNN-1D              | Word Embeddings       | 100    | 78.95%         | ~26 min       | 20.7%     |
+| FCN (PyTorch)       | Word Embeddings       | 100    | 77.62%         | ~30 sec       | 40.9%     |
+| Logistic Regression | E5 Embeddings         | 384    | 75.72%         | ~2 sec        | 14.7%     |
+| CatBoost            | E5 Embeddings         | 384    | 72.01%         | ~3.5 min      | 13.3%     |
+| CatBoost            | TF-IDF + TruncatedSVD | 150    | 69.41%         | ~1.5 min      | -         |
+```
+**Recommendations**
+- *Maximum Accuracy* - Word2Vec + BiLSTM (82.74%)
+- *Fast baseline* - TF-IDF + LR (81.29%, 3 сек)
+- *A balance between speed and quality* - Word2Vec + LR (79.16%, 5 сек)
+- *OOD detection* - E5 + CatBoost (13.3%) or TF-IDF + LR (16.2%)
+
+### Key Findings and Model Selection for Production
+1. **Frozen domain-specific embeddings > Trainable embeddings**
+`Word2Vec + LSTM` (82.74%) **outperformed** `BiLSTM` with trainable embeddings (79.72%) by +3.02%. This demonstrates that embeddings pre-trained on domain-specific data are more robust and less prone to overfit
+2. **Word2Vec + LSTM - the new leader**
+The model **outperformed** even `TF-IDF + LR` (81.29%), which had been considered an unbeatable baseline. This demonstrates that combining domain-specific embeddings with a powerful architecture can yield better results than simple frequency-based methods.
+3. **Training Efficiency**
+Although the model took 73 minutes to train (compared to 90 minutes for the BiLSTM), it yielded a 3% better result. Freezing 35% of the parameters accelerated the training process and reduced the risk of overfitting.
 
 ## Tech
 - 'Python 3.10+'
