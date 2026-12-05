@@ -38,6 +38,9 @@
 - [x] Word2Vec + Logistic Regression inference (`ep_run_inference_w2v.py`)
 - [x] Word2Vec + LSTM (frozen embeddings) training (`eq_train_w2v_lstm.py`)
 - [x] Word2Vec + LSTM (frozen embeddings) inference (`er_run_inference_w2v_lstm.py`)
+- [x] BERT Embeddings extraction (`bl_bert_extractor.py` -> `es_extract_bert_embeddings.py`)
+- [ ] BERT training (`et_train_bert_embeddings.py`)
+- [ ] BERT Inference (`bm_bert_inference.py` -> `eu_run_inference_bert.py`)
 - [ ] Final documentation
 
 # Sports Text Classifier 
