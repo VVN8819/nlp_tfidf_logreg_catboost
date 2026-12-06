@@ -39,7 +39,7 @@
 - [x] Word2Vec + LSTM (frozen embeddings) training (`eq_train_w2v_lstm.py`)
 - [x] Word2Vec + LSTM (frozen embeddings) inference (`er_run_inference_w2v_lstm.py`)
 - [x] BERT Embeddings extraction (`bl_bert_extractor.py` -> `es_extract_bert_embeddings.py`)
-- [ ] BERT training (`et_train_bert_embeddings.py`)
+- [x] BERT training (`et_train_bert_embeddings.py`)
 - [ ] BERT Inference (`bm_bert_inference.py` -> `eu_run_inference_bert.py`)
 - [ ] Final documentation
 
@@ -53,6 +53,7 @@ Implemented models:
 - Pretrained Embeddings (Logistic Regression, CatBoost)
 - Deep Learning (FCN, RNN, CNN)
 - Word2Vec (Logistic Regression, LSTM (frozen embeddings))
+- BERT Embeddings (Logistic Regression, CatBoost)
 
 ## Fast start
 
@@ -78,9 +79,11 @@ python e_scripts/ea_train_logistic_regression.py
 python e_scripts/eb_train_catboost.py
 
 # Training models using dense embeddings (multilingual-e5-small)
-# Extracting embeddings from cleaned texts (takes ~5–10 min on CPU)
+# Extracting embeddings from cleaned texts
 # The result will be saved to a_data/ab_processed/embedded_train.csv
 python e_scripts/ed_extract_embeddings.py
+# Training
+python e_scripts/ee_train_embeddings.py
 
 # Training LR and CatBoost models using the 384 features obtained
 python e_scripts/ee_train_embeddings.py
@@ -93,6 +96,13 @@ python e_scripts/ei_train_bilstm_rnn.py
 
 # Training CNN
 python e_scripts/ek_train_cnn.py
+
+# Training models using BERT embeddings (rubert-tiny2)
+# Extracting embeddings from cleaned texts
+# The result will be saved to a_data/ab_processed/bert_embedded_train.csv
+python e_scripts/es_extract_bert_embeddings.py
+# Training
+python e_scripts/et_train_bert_embeddings.py
 
 # Testing inference (prediction on new data)
 # Testing the TF-IDF pipeline
@@ -131,7 +141,7 @@ python e_scripts/er_run_inference_w2v_lstm.py
 ```
 
 ## Project Architecture
-During the study, 9 different pipelines were tested, ranging from classical machine learning, modern deep learning architectures, frozen embeddings, which are compared based on Accuracy, Training speed, and Inference quality.
+During the study, 10 different pipelines were tested, ranging from classical machine learning, modern deep learning architectures and frozen embeddings to BERT which are compared based on Accuracy, Training speed, and Inference quality.
 
 ## Architecture TF-IDF + TruncatedSVD
 ```mermaid
@@ -1299,6 +1309,87 @@ Let’s compare this with previous experiments:
 The model **outperformed** even `TF-IDF + LR` (81.29%), which had been considered an unbeatable baseline. This demonstrates that combining domain-specific embeddings with a powerful architecture can yield better results than simple frequency-based methods.
 3. **Training Efficiency**
 Although the model took 73 minutes to train (compared to 90 minutes for the BiLSTM), it yielded a 3% better result. Freezing 35% of the parameters accelerated the training process and reduced the risk of overfitting.
+
+## Part 4. BERT
+## 4.1. BERT as feature extractor (rubert-tiny2).
+
+### Experiment: rubert-tiny2 as a feature extractor
+```bash
+2026-12-05 20:41:37,817 - INFO -  Embeddings extracted: (28619, 312)
+2026-12-05 20:41:45,736 - INFO -  BERT Embeddings are saved in: a_data\ab_processed\bert_embedded_train.csv
+2026-12-05 20:41:45,736 - INFO - File size: 96.17 МБ
+2026-12-05 20:41:45,736 - INFO - Statistics:
+2026-12-05 20:41:45,736 - INFO -   Number of texts: 28619
+2026-12-05 20:41:45,736 - INFO -   Embedding dimension: 312
+2026-12-05 20:41:45,736 - INFO -   Columns: oid, category, bert_0...bert_311
+```
+**Analysis of the Embeddings extraction result**
+1. File size:
+- 96.17 MB for 28,619 rows and 312 features - this is highly compact and efficient.
+2. Structure of `bert_embedded_train.csv`:
+- It contains an `oid`, a `category`, and 312 columns (`bert_0` ... `bert_311`).
+Each of these 312 columns is not merely a random number, but a coordinate representing meaning within a multidimensional space. Texts with similar meanings now have coordinates that are close to one another across all 312 of these axes.
+
+### Training models on BERT embeddings (rubert-tiny2): Logistic Regression vs CatBoost
+
+**Hypothesis:** The small, distilled model `rubert-tiny2` (11.8M parameters) will perform comparably to E5-small (118M parameters), given its specialization in the Russian language.
+
+**Logistic Regression**
+```bash
+2026-12-06 01:48:22,497 - INFO -  - Logistic Regression (BERT) - Accuracy: 0.6060 (60.60%)
+2026-12-06 01:48:22,651 - INFO - Classification Report:
+              precision    recall  f1-score   support
+
+   athletics       0.67      0.68      0.67       415
+   autosport       0.64      0.58      0.61       482
+  basketball       0.57      0.58      0.57       392
+  boardgames       0.74      0.76      0.75       404
+      esport       0.55      0.63      0.59       434
+     extreme       0.42      0.49      0.45       441
+    football       0.53      0.45      0.49       446
+      hockey       0.63      0.57      0.60       464
+martial_arts       0.59      0.55      0.57       462
+   motosport       0.66      0.67      0.66       435
+      tennis       0.75      0.78      0.76       469
+  volleyball       0.54      0.52      0.53       443
+winter_sport       0.61      0.65      0.63       437
+
+    accuracy                           0.61      5724
+   macro avg       0.61      0.61      0.61      5724
+weighted avg       0.61      0.61      0.61      5724
+```
+**CatBoost**
+```bash
+2026-12-06 01:51:19,851 - INFO -  - CatBoost (BERT) - Accuracy: 0.5879 (58.79%)
+2026-12-06 01:51:19,996 - INFO - Classification Report:
+              precision    recall  f1-score   support
+
+   athletics       0.71      0.69      0.70       415
+   autosport       0.63      0.52      0.57       482
+  basketball       0.54      0.53      0.53       392
+  boardgames       0.69      0.75      0.72       404
+      esport       0.49      0.65      0.56       434
+     extreme       0.43      0.53      0.48       441
+    football       0.49      0.43      0.46       446
+      hockey       0.59      0.53      0.56       464
+martial_arts       0.55      0.50      0.52       462
+   motosport       0.71      0.69      0.70       435
+      tennis       0.72      0.72      0.72       469
+  volleyball       0.57      0.50      0.53       443
+winter_sport       0.57      0.63      0.60       437
+
+    accuracy                           0.59      5724
+   macro avg       0.59      0.59      0.59      5724
+weighted avg       0.59      0.59      0.59      5724
+```
+
+**Result:** `rubert-tiny2` achieved 60.60% accuracy on LR - 15% lower than `E5` (75.72%) and only 58.79% on CatBoost - 17% lower than `E5`.
+```bash
+2026-12-06 01:51:20,007 - INFO - Logistic Regression + BERT Accuracy: 0.6060 (60.60%)
+2026-12-06 01:51:20,007 - INFO - CatBoost + BERT Accuracy:            0.5879 (58.79%)
+```
+
+**Conclusion:** Distilled models (like `rubert-tiny2`) are not suitable for use as feature extractors. They are optimized for fine-tuning on specific tasks rather than for generating universal embeddings. Feature extraction requires models specifically trained for that purpose (such as `E5`) or large, general-purpose models (like `bert-base-multilingual`).
 
 ## Tech
 - 'Python 3.10+'

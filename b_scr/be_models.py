@@ -127,6 +127,50 @@ def train_logistic_regression_w2v(X_train, y_train, X_val, y_val):
     
     return model, acc
 
+def train_logistic_regression_bert(X_train, y_train, X_val, y_val):
+    """
+    Обучает Logistic Regression на BERT Embeddings.
+    """
+    logger.info(" Обучение Logistic Regression на BERT Embeddings")
+    
+    model = LogisticRegression(
+        random_state=ba_config.RANDOM_SEED,
+        max_iter=1000,
+        n_jobs=-1,
+        class_weight='balanced'
+    )
+    model.fit(X_train, y_train)
+    
+    model_path = os.path.join(ba_config.MODELS_PATH, "logistic_regression_bert.joblib")
+    acc = evaluate_and_save_model(model, "Logistic Regression (BERT)", X_val, y_val, model_path)
+    
+    return model, acc
+
+def train_catboost_bert(X_train, y_train, X_val, y_val):
+    """
+    Обучает CatBoost на BERT Embeddings.
+    """
+    logger.info(" Обучение CatBoost на BERT Embeddings")
+    
+    model = CatBoostClassifier(
+        iterations=400, # Достаточно для 150 признаков
+        learning_rate=0.05, # Уменьшаем шаг обучения для стабильности
+        depth=6,
+        l2_leaf_reg=3, # Регуляризация против переобучения
+        auto_class_weights='Balanced', # балансировка
+        loss_function='MultiClass',
+        random_seed=ba_config.RANDOM_SEED,
+        verbose=50
+    )
+    logger.info("Начало обучения:")
+    model.fit(X_train, y_train)
+    
+    model_path = os.path.join(ba_config.MODELS_PATH, "catboost_model_bert.cbm")
+    acc = evaluate_and_save_model(model, "CatBoost (BERT)", X_val, y_val, model_path)
+    
+    return model, acc
+
+
 
 
     

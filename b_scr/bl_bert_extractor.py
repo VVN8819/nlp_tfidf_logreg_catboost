@@ -103,11 +103,22 @@ def extract_bert_embeddings_batch(
         with torch.inference_mode():
             outputs = model(**encoded)
             
-        # Берем эмбеддинг [CLS] токена (первый токен)
-        # outputs.last_hidden_state: (batch_size, seq_length, hidden_size)
-        cls_embeddings = outputs.last_hidden_state[:, 0, :]  # (batch_size, hidden_size)
+        # MEAN POOLING вместо [CLS]
+        token_embeddings = outputs.last_hidden_state  # (batch, seq_len, hidden)
+        attention_mask = encoded['attention_mask']  # (batch, seq_len)
         
-        embeddings.append(cls_embeddings.cpu().numpy())
+        # Маскируем padding токены
+        input_mask_expanded = attention_mask.unsqueeze(-1).expand(token_embeddings.size()).float()
+        
+        # Суммируем и делим на количество ненулевых токенов
+        sum_embeddings = torch.sum(token_embeddings * input_mask_expanded, 1)
+        sum_mask = torch.clamp(input_mask_expanded.sum(1), min=1e-9)
+        mean_embeddings = sum_embeddings / sum_mask
+        
+        # Нормализация
+        mean_embeddings = torch.nn.functional.normalize(mean_embeddings, p=2, dim=1)
+        
+        embeddings.append(mean_embeddings.cpu().numpy())
         
     # Объединяем все батчи
     embeddings_matrix = np.vstack(embeddings)
