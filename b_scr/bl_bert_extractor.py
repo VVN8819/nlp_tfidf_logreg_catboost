@@ -5,6 +5,9 @@
 
 Модель: cointegrated/rubert-tiny2
 Размерность эмбеддинга: 312
+
+Модель: bert-base-multilingual-cased (из ba_config.BERT_MODEL_NAME)
+Размерность эмбеддинга: 768
 """
 
 import logging
@@ -72,7 +75,7 @@ def extract_bert_embeddings_batch(
         show_progress: Показывать прогресс-бар
         
     Returns:
-        np.ndarray: Матрица эмбеддингов формы (len(texts), 312)
+        np.ndarray: Матрица эмбеддингов формы (len(texts), 768)
     """
     logger.info(f"Начало извлечения эмбеддингов для {len(texts)} текстов")
     logger.info(f"Размер батча: {batch_size}, max_length: {max_length}")
@@ -103,22 +106,30 @@ def extract_bert_embeddings_batch(
         with torch.inference_mode():
             outputs = model(**encoded)
             
-        # MEAN POOLING вместо [CLS]
-        token_embeddings = outputs.last_hidden_state  # (batch, seq_len, hidden)
-        attention_mask = encoded['attention_mask']  # (batch, seq_len)
+        # MEAN POOLING вместо [CLS] для rubert-tiny2
+        #token_embeddings = outputs.last_hidden_state  # (batch, seq_len, hidden)
+        #attention_mask = encoded['attention_mask']  # (batch, seq_len)
         
         # Маскируем padding токены
-        input_mask_expanded = attention_mask.unsqueeze(-1).expand(token_embeddings.size()).float()
+        #input_mask_expanded = attention_mask.unsqueeze(-1).expand(token_embeddings.size()).float()
         
         # Суммируем и делим на количество ненулевых токенов
-        sum_embeddings = torch.sum(token_embeddings * input_mask_expanded, 1)
-        sum_mask = torch.clamp(input_mask_expanded.sum(1), min=1e-9)
-        mean_embeddings = sum_embeddings / sum_mask
+        #sum_embeddings = torch.sum(token_embeddings * input_mask_expanded, 1)
+        #sum_mask = torch.clamp(input_mask_expanded.sum(1), min=1e-9)
+        #mean_embeddings = sum_embeddings / sum_mask
         
         # Нормализация
-        mean_embeddings = torch.nn.functional.normalize(mean_embeddings, p=2, dim=1)
+        #mean_embeddings = torch.nn.functional.normalize(mean_embeddings, p=2, dim=1)
         
-        embeddings.append(mean_embeddings.cpu().numpy())
+        #embeddings.append(mean_embeddings.cpu().numpy())
+        
+        # [CLS] токена (первый токен) для bert-base-multilingual-cased
+        cls_embeddings = outputs.last_hidden_state[:, 0, :]  # (batch_size, hidden_size)
+
+        # Нормализация
+        #cls_embeddings = torch.nn.functional.normalize(cls_embeddings, p=2, dim=1)
+
+        embeddings.append(cls_embeddings.cpu().numpy())
         
     # Объединяем все батчи
     embeddings_matrix = np.vstack(embeddings)
@@ -172,7 +183,7 @@ def create_and_save_bert_embeddings(
     )
     
     # 4. Создаем DataFrame с эмбеддингами
-    # Формат: oid, category, bert_0, bert_1, ..., bert_312
+    # Формат: oid, category, bert_0, bert_1, ..., bert_768
     embedding_cols = [f"bert_{i}" for i in range(embedding_dim)]
     embeddings_df = pd.DataFrame(embeddings_matrix, columns=embedding_cols)
     

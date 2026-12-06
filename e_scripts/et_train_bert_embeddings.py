@@ -1,7 +1,7 @@
 # et_train_bert_embeddings.py
 
 """
-Скрипт для обучения моделей на BERT эмбеддингах (rubert-tiny2).
+Скрипт для обучения моделей на BERT эмбеддингах (rubert-tiny2 или bert-base-multilingual-cased).
 Аналогично ee_train_embeddings.py, но использует BERT вместо E5.
 """
 import sys
@@ -20,7 +20,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 def main():
-    logger.info(" Обучение моделей на BERT эмбеддингах (rubert-tiny2)")
+    logger.info(" Обучение моделей на BERT эмбеддингах")
     
     # 1. Загружаем данные с BERT эмбеддингами
     embeddings_path = os.path.join(

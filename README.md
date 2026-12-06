@@ -3,6 +3,37 @@
 ![Status](https://img.shields.io/badge/Status-Work%20in%20progress-yellow?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge)
 
+## Содержание
+
+- [Roadmap](#roadmap)
+- [Sports Text Classifier](#sports-text-classifier)
+- [Fast start](#fast-start)
+- [Project Architecture](#project-architecture)
+  - [Architecture TF-IDF + TruncatedSVD](#architecture-tf-idf--truncatedsvd)
+  - [Architecture Pretrained Embeddings (E5)](#architecture-pretrained-embeddings-e5)
+  - [Architecture Deep Learning (FCN, BiLSTM + Attention, CNN-1D)](#architecture-deep-learning-fcn-bilstm--attention-cnn-1d)
+  - [Architecture Word2Vec (LR + BiLSTM)](#architecture-word2vec-lr--bilstm)
+- [Project structure](#project-structure)
+- [Part 1. EDA for TF-IDF and Embeddings](#part-1-eda-for-tf-idf-and-embeddings)
+  - [1.1. Analysis of the target variable (Classes)](#11-analysis-of-the-target-variable-classes)
+  - [1.2. TF-IDF. Model training and comparison (Logistic Regression vs CatBoost vs CatBoost + TruncatedSVD)](#12-tf-idf-model-training-and-comparison-logistic-regression-vs-catboost-vs-catboost-truncatedsvd)
+  - [1.3. Inference Results on Test Texts](#13-inference-results-on-test-texts)
+  - [1.4. Pretrained Embeddings. Model training and comparison (Logistic Regression vs CatBoost)](#14-pretrained-embeddings-model-training-and-comparison-logistic-regression-vs-catboost)
+- [Part 2. EDA for Deep Learning (FCN, RNN, CNN)](#part-2-eda-for-deep-learning-fcn-rnn-cnn)
+  - [2.1. Analysis of text lengths](#21-analysis-of-text-lengths)
+  - [2.2. Analysis of results after training FCN on text data](#22-analysis-of-results-after-training-fcn-on-text-data)
+  - [2.3. Analysis of results after training RNN on text data](#23-analysis-of-results-after-training-rnn-on-text-data)
+  - [2.4. Analysis of results after training CNN on text data](#24-analysis-of-results-after-training-cnn-on-text-data)
+- [Part 3. Word2Vec](#part-3-word2vec)
+  - [3.1. Analysis of Word2Vec training results](#31-analysis-of-word2vec-training-results)
+  - [3.2. Exploratory Data Analysis (EDA) for Word2Vec, visualization with PCA, t-SNE and UMAP](#32-exploratory-data-analysis-eda-for-word2vec-visualization-with-pca-t-sne-and-umap)
+  - [3.3. Word2Vec Embeddings. Model training and comparison (Logistic Regression)](#33-word2vec-embeddings-model-training-and-comparison-logistic-regression)
+  - [3.4. Word2Vec Embeddings. Model training and comparison (LSTM (frozen embeddings))](#34-word2vec-embeddings-model-training-and-comparison-lstm-frozen-embeddings)
+- [Part 4. BERT](#part-4-bert)
+  - [4.1. BERT as feature extractor (rubert-tiny2)](#41-bert-as-feature-extractor-rubert-tiny2)
+  - [4.2. BERT as feature extractor (bert-base-multilingual-cased)](#42-bert-as-feature-extractor-bert-base-multilingual-cased)
+- [Tech](#tech)
+
 ## Roadmap
 
 - [x] Project structure creating
@@ -532,13 +563,13 @@ nlp_tfidf_logreg_catboost/
 ```
 
 ## Part 1. EDA for TF-IDF and Embeddings
-### Analysis of the target variable (Classes)
+### 1.1. Analysis of the target variable (Classes)
 1. Perfect balance – All 13 categories have roughly the same number of posts (1,962–2,412). This means we won't have to deal with class imbalance when training the models.
 2. Duplicates removed: 2,966 duplicates (almost 8% of the data) – a good cleaning result.
 
 ![Распределение категорий в обучающей выборке](plots/image.png)
 
-### Text length statistics
+#### Text length statistics
 Strong right skew:
 1. Most texts are short (0–100 words)
 2. There is a long tail of infrequent long texts (up to 504 words)
@@ -551,7 +582,7 @@ Key figures:
 
 ![Статистика длины текста](plots/image-1.png)
 
-### Number of texts with a length of ≤ 10 words: 2,484
+#### Number of texts with a length of ≤ 10 words: 2,484
 2,484 texts (8.7% of the total) is not a large number. And most importantly: they are meaningful.
 Examples:
 - "Пожалуй празднования гола лучше в этом сезоне уже не будет"
@@ -559,7 +590,7 @@ Examples:
 - "Фабрицио Романо сообщает что Тен Хаг подписал контракт с МЮ"
 Short texts do not need to be deleted. They contain information, and the model can classify them.
 
-### Frequency analysis (searching for noise and patterns)
+#### Frequency analysis (searching for noise and patterns)
 Analysis of the top 20 words and the top 15 category words revealed:
 - Many stop words – we will handle this using NLTK
 - "33" is an artifact – we will remove it
@@ -568,7 +599,7 @@ Analysis of the top 20 words and the top 15 category words revealed:
 ![Топ-20 слов](plots/image-2.png)
 ![Топ-15 слов категории](plots/image-3.png)
 
-### Frequency analysis and text length distribution AFTER cleaning and lemmatization
+#### Frequency analysis and text length distribution AFTER cleaning and lemmatization
 Filler words (should be added to the stop-word list):
 - Pronouns and particles
     'я', 'мы', 'все', 'это', 'тот', 'та', 'так', 'же', 'бы', 'ли',
@@ -583,14 +614,14 @@ Filler words (should be added to the stop-word list):
 ![Топ-20 слов ПОСЛЕ очистки и лемматизации](plots/image-4.png)
 ![Статистика длины текста ПОСЛЕ очистки и лемматизации](plots/image-5.png)
 
-### Final cleaning
+#### Final cleaning
 - The words "свой", "наш", "хороший", "стать", "первый", "быть", "новый" have disappeared from the top list.
 - The average text length decreased from 38.68 to 36.89 words
 - There are now more sports terms among the top entries: "команда", "игра", "матч", "сезон", "турнир", "чемпионат", "игрок", "гонка", "победа", "чемпион"
 
-## 1.1. TF-IDF. Model training and comparison (Logistic Regression vs CatBoost vs CatBoost + TruncatedSVD)
+### 1.2. TF-IDF. Model training and comparison (Logistic Regression vs CatBoost vs CatBoost + TruncatedSVD)
 
-### Logistic Regression on TF-IDF features
+#### Logistic Regression on TF-IDF features
 ```bash
 2026-10-18 03:00:48,507 - INFO -  - Logistic Regression - Accuracy: 0.8129 (81.29%)
 2026-10-18 03:00:48,654 - INFO - Classification Report:
@@ -623,7 +654,7 @@ weighted avg       0.83      0.81      0.82      5724
 - Overlapping vocabulary: Words like `игра`, `матч`, `победа`, `команда`, and `турнир` are used across all these categories. TF-IDF identifies these as high-frequency terms and lowers their weight.
 - Class similarity: `extreme` and `martial arts` may describe similar actions (e.g., `удар`, `тренировка`, `соревнование`). `esport` may employ terminology similar to that used for conventional games.
 
-### CatBoost on TF-IDF features
+#### CatBoost on TF-IDF features
 ```bash
 2026-10-18 22:11:49,079 - INFO -  - CatBoost - Accuracy: 0.6890 (68.90%)
 2026-10-18 22:11:49,215 - INFO - Classification Report:
@@ -655,7 +686,7 @@ When comparing `Logistic Regression` and `CatBoost`, accuracy dropped from 81.29
 
 In the experiments, `Logistic Regression` (81.3%) outperformed `CatBoost` (68.9%) when using raw TF-IDF features. This result is expected, given the high sparsity of the feature matrix (10,000 columns, ~99% zeros) - a condition that linear models handle better than tree-based ensembles. To improve CatBoost's performance, the use of dimensionality reduction (**TruncatedSVD**) is recommended.
 
-### CatBoost on TF-IDF features + TruncatedSVD
+#### CatBoost on TF-IDF features + TruncatedSVD
 **Hypothesis**: Increasing the number of components from 150 to 500 will provide the model with new, useful information and increase Accuracy up to 78-83%.
 ```bash
 2026-10-19 02:08:09,897 - INFO -  - CatBoost (SVD) - Accuracy: 0.6941 (69.41%)
@@ -684,13 +715,13 @@ weighted avg       0.71      0.69      0.70      5724
 - **Training time**: 1.5 minutes to 4.5 minutes (a 3-fold increase).
 **Conclusion**: The hypothesis was not supported. Increasing the number of components from 150 to 500 did not provide the model with any new, useful information; instead, it merely added computational noise. The first 150 SVD components already captured ~85–90% of the meaningful variance (semantic topics) in this dataset. The remaining 350 components consist primarily of noise and infrequent, unstable word combinations, which only hinder the decision trees from establishing clear rules.
 
-### Comparison of models using TF-IDF features:
+#### Comparison of models using TF-IDF features:
 In our experiments, `Logistic Regression` (81.3%) significantly outperformed `CatBoost` (~69%).
 We tested the hypothesis that decision trees are hindered by high data sparsity (10,000 features). To investigate this, we applied dimensionality reduction to obtain dense features using TruncatedSVD (with 150 and 500 components).
 
 **Result**: Compressing the data accelerated CatBoost training by a factor of 6, but did not yield any improvement in performance. This confirms that for text classification tasks based on word frequencies (TF-IDF), linear models serve as an optimal baseline, as they are better suited for handling sparse, discrete signals.
 
-## Inference Results on Test Texts
+### 1.3. Inference Results on Test Texts
 
 Following the training of both models, a blind test was conducted using 7 texts (including out-of-domain samples and "garbage" input).
 
@@ -701,9 +732,9 @@ Following the training of both models, a blind test was conducted using 7 texts 
 
 **Decision:** `Logistic Regression` is selected for the TF-IDF-based production pipeline, as it serves as a more reliable and interpretable baseline.
 
-## 1.2. Pretrained Embeddings. Model training and comparison (Logistic Regression vs CatBoost)
+### 1.4. Pretrained Embeddings. Model training and comparison (Logistic Regression vs CatBoost)
 
-### Embeddings extraction
+#### Embeddings extraction
 ```bash
 2026-10-25 22:40:30,526 - INFO -  Embeddings extracted: (28619, 384)
 2026-10-25 22:40:41,442 - INFO -  Embeddings are saved in: a_data\ab_processed\embedded_train.csv
@@ -721,7 +752,7 @@ Following the training of both models, a blind test was conducted using 7 texts 
 - It contains an `oid`, a `category`, and 384 columns (`emb_0` ... `emb_383`).
 Each of these 384 columns is not merely a random number, but a coordinate representing meaning within a multidimensional space. Texts with similar meanings now have coordinates that are close to one another across all 384 of these axes.
 
-### Pretrained Embeddings + Logistic Regression
+#### Pretrained Embeddings + Logistic Regression
 ```bash
 2026-10-27 02:04:23,317 - INFO -  - Logistic Regression - Accuracy: 0.7572 (75.72%)
 2026-10-27 02:04:23,456 - INFO - Classification Report:
@@ -746,7 +777,7 @@ winter_sport       0.73      0.80      0.77       437
 weighted avg       0.77      0.76      0.76      5724
 ```
 
-### Pretrained Embeddings + CatBoost
+#### Pretrained Embeddings + CatBoost
 ```bash
 2026-10-27 02:07:51,155 - INFO -  - CatBoost - Accuracy: 0.7201 (72.01%)
 2026-10-27 02:07:51,290 - INFO - Classification Report:
@@ -770,7 +801,7 @@ winter_sport       0.68      0.78      0.73       437
    macro avg       0.73      0.72      0.72      5724
 weighted avg       0.73      0.72      0.72      5724
 ```
-## Experimental results and selection of the model
+#### Experimental results and selection of the model
 
 During the development process, a comparison was made between three approaches to text vectorization and two classification algorithms:
 ```bash
@@ -781,12 +812,12 @@ During the development process, a comparison was made between three approaches t
 | CatBoost            | E5 Embeddings         | 384    | 72.01%         | ~3.5 min      |
 ```
 
-### Key takeaways:
+#### Key takeaways:
 1. **The Triumph of Simplicity (Occam’s Razor):** The combination of TF-IDF and Logistic Regression yielded the best results. For classification tasks involving short texts with distinct keywords (such as team names or types of sports), the frequency-based approach (TF-IDF) preserves a more discrete and useful signal than generalized semantic embeddings.
 2. **Limitations of pre-trained embeddings:** While the `multilingual-e5-small` model is excellent for general-purpose tasks, it lost some of the domain-specific nuances of the sports slang used on Russian-language social media, which resulted in a ~5.5% drop in accuracy compared to TF-IDF.
 3. **CatBoost behavior:** When using sparse data (TF-IDF), CatBoost showed a tendency to overfit. With dense data (embeddings), it failed to outperform a linear model, which suggests that the classes are well linearly separable within this embedding space.
 
-### Inference analysis and out-of-distribution (OOD) detection
+#### Inference analysis and out-of-distribution (OOD) detection
 Beyond accuracy metrics, it is critically important to consider how a model behaves when faced with new, noisy, or irrelevant data. Confidence comparative inference test was conducted:
 ```bash
 | Test scenario            | TF-IDF + LR      | Embeddings + LR      | Embeddings + CatBoost|
@@ -795,7 +826,7 @@ Beyond accuracy metrics, it is critically important to consider how a model beha
 | Garbage ("33 33 33")     | Rejected (0.0%)  | Rejected (0.0%)      | Rejected (0.0%)      |
 ```
 
-### Production Takeaways:
+#### Production Takeaways:
 1. **Safety:** Models based on embeddings exhibit lower and more honest confidence scores (< 15%) when encountering out-of-distribution (OOD) or irrelevant text. This makes it straightforward to implement a threshold filter (e.g., `if confidence < 0.20: reject`) to protect the system from junk input.
 2. **Error Correction:** Using `CatBoost with embeddings` successfully resolved a classification error related to "football" that occurred when using sparse TF-IDF representations.
 3. **Preprocessing Efficiency:** Filtering out junk data during the `preprocess_text` stage works flawlessly, preventing unnecessary computations and false positives.
@@ -804,7 +835,7 @@ Beyond accuracy metrics, it is critically important to consider how a model beha
 Although the `TF-IDF + Logistic Regression `approach achieved higher accuracy (81.3% vs. 75.7%)—largely due to its superior ability to capture specific sports slang—the, pipeline based on **Embeddings + Logistic Regression** is a more reliable and safer choice for a production environment, thanks to its better confidence calibration and greater robustness to out-of-distribution (OOD) data.
 
 ## Part 2. EDA for Deep Learning (FCN, RNN, CNN)
-### Analysis of text lengths
+### 2.1. Analysis of text lengths
 Text length statistics:
 ```bash
 count    28619.000000
@@ -818,7 +849,7 @@ max        319.000000
 ```
 ![Статистика длины текста](plots/dl_text_lengths.png)
 
-### Vocabulary analysis
+#### Vocabulary analysis
 **Overall dictionary statistics:**
 - Total words (including repetitions): 1,030,639
 - Unique words: 80,303
@@ -828,7 +859,7 @@ max        319.000000
 - Share of the vocabulary: 50.6%
 ![Статистика словаря](plots/dl_vocabulary.png)
 
-### Recommendations for Deep Learning Models
+#### Recommendations for Deep Learning Models
 
 **Recommended hyperparameters:**
 1. max_length (MAX_SEQ_LENGTH): 121
@@ -844,7 +875,7 @@ max        319.000000
 - 100: faster, requires less memory
 - 300: higher quality, but slower
 
-### The test of DataLoader for Deep Learning models
+#### The test of DataLoader for Deep Learning models
 Checking the first batch:
 - Texts shape: `torch.Size([64, 128])` - The batch contains 64 texts, and each has a length of exactly 128.
 - Labels shape: `torch.Size([64])`
@@ -852,7 +883,7 @@ Checking the first batch:
 - Label: 12 -> winter_sport - Mapping strings to numbers (`word2idx`) and back (`idx2word`) works correctly.
 - Number of `<PAD>` tokens: 0 - In this particular text from the first batch, there were 128 words or more. Consequently, `truncation` occurred instead of `padding`.
 
-### Analysis of results after training FCN on text data
+### 2.2. Analysis of results after training FCN on text data
 1. **Early stopping worked perfectly:**
 - The model continued to improve up to **the 7th epoch** (Val Acc: `75.98%`, Val Loss: `0.9031`).
 - There were **no improvements** during epochs 8, 9, and 10.
@@ -877,7 +908,7 @@ Checking the first batch:
 
 **Final accuracy (FCN)**: 77.62%
 
-### Inference analysis of a Deep Learning model (FCN)
+#### Inference analysis of a Deep Learning model (FCN)
 
 Beyond accuracy metrics, the model’s behavior on new data is critically important. Testing on control cases has shown:
 ```bash
@@ -891,7 +922,7 @@ Beyond accuracy metrics, the model’s behavior on new data is critically import
 |           |            |            | reaches the neural network stage                                    |
 ```
 
-### Selection of the model after FCN
+#### Selection of the model after FCN
 Let’s compare this with previous experiments:
 ```bash
 | Model               | Vectorizer            | Size   | Accuracy (Val) | Training time |
@@ -904,7 +935,7 @@ Let’s compare this with previous experiments:
 
 **Conclusion:** A simple FCN architecture with learnable embeddings proved to be a robust solution (`77.62% accuracy`), outperforming heavy pre-trained embeddings (`E5 + LR: 75.72%`) due to better adaptation to the specific sports slang present in the dataset. This proves that for highly specialized domains (like sport), training your own embeddings from scratch often works better than using general-purpose models.
 
-### Analysis of results after training RNN on text data
+### 2.3. Analysis of results after training RNN on text data
 **Early stopping worked perfectly:**
 - The model continued to improve up to **the 17th epoch** (Val Acc: `79.72%`, Val Loss: `0.7624`).
 - There were **no improvements** during epochs 18, 19, and 20.
@@ -942,7 +973,7 @@ Let’s compare this with previous experiments:
 - **Attention works**: The attention mechanism learned to ignore stop words and `<PAD>` tokens, focusing instead on key tokens (`команда`, `гол`, `матч`).
 - **Bidirectionality**: The model "reads" the text from left to right and from right to left, capturing the full context of each word.
 
-### Inference analysis of a Recurrent neural network (RNN)
+#### Inference analysis of a Recurrent neural network (RNN)
 
 No model is perfect. BiLSTM has a better grasp of context, but it can fall victim to strong biases present in the training data.
 ```bash
@@ -952,7 +983,7 @@ No model is perfect. BiLSTM has a better grasp of context, but it can fall victi
 | Café (OOD)| esport     | 57.27%     | In the training dataset, the words "друзья", "весело" and "заказ"   |
 |           |            |            | might have frequently appeared in texts about esports tournaments.  |
 ```
-### Selection of the model after RNN
+#### Selection of the model after RNN
 Let’s compare this with previous experiments:
 ```bash
 | Model               | Vectorizer            | Size   | Accuracy (Val) | Training time |
@@ -966,7 +997,7 @@ Let’s compare this with previous experiments:
 
 **Conclusion:** `BiLSTM + Attention` took second place (**79.72%**). The attention mechanism successfully learned to ignore `<PAD>` tokens and focus on key terms. However, the model proved to be more than 100 times slower to train and demonstrated a vulnerability to statistical biases in the data (for example, confidently classifying a text about `Football` as `hockey` (**75.43%**) because the phrase "сборная России" was strongly correlated with hockey in the dataset).
 
-### Analysis of results after training CNN on text data
+### 2.4. Analysis of results after training CNN on text data
 
 **Key takeaways from CNN training:**
 1. **Early stopping worked perfectly:** the model showed consistent improvement up to the 34th epoch, after which it began to fluctuate. The script automatically halted training at the 37th epoch and restored the weights from the 34th epoch (Val Acc: **78.83%**, Val Loss: **0.7156**). This is a classic example of how overfitting is prevented.
@@ -1022,7 +1053,7 @@ Let’s compare this with previous experiments:
 
 **Final accuracy (CNN)**: 78.95%
 
-### Inference analysis of a Convolutional Neural Network (CNN-1D)
+#### Inference analysis of a Convolutional Neural Network (CNN-1D)
 **Convolutional filters** (with kernel sizes of 3 and 4) **excel at recognizing local patterns (n-grams)**, such as "футбольный матч" while **ignoring the global context** that misled the recurrent network.
 ```bash
 | Test      | Prediction | Confidence | Comment                                                             |
@@ -1030,7 +1061,7 @@ Let’s compare this with previous experiments:
 | Café (OOD)| esport     | 20.7%      | Confidence dropped - the best result among all deep learning models |
 ```
 
-### Selection of the model after СNN
+#### Selection of the model after СNN
 Let’s compare this with previous experiments:
 ```bash
 | Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
@@ -1043,7 +1074,7 @@ Let’s compare this with previous experiments:
 | CNN-1D              | Word Embeddings       | 100    | 78.95%         | ~26 min       | 20.7%     |
 ```
 
-### Key Findings and Model Selection for Production
+#### Key Findings and Model Selection for Production
 
 The study involved testing 7 different pipelines. The results lead to the following engineering conclusions:
 
@@ -1058,7 +1089,7 @@ The study involved testing 7 different pipelines. The results lead to the follow
 For deployment, the **TF-IDF + Logistic Regression** pipeline was selected as the most reliable, fast, and accurate approach (baseline). The **CNN-1D** architecture has been retained in the repository as a benchmark example of an effective deep learning approach, ready for scaling should the volume or complexity of the data increase.
 
 ## Part 3. Word2Vec
-### Analysis of Word2Vec training results
+### 3.1. Analysis of Word2Vec training results
 ```bash
 - Model statistics:
 2026-11-20 02:40:38,222 - INFO -   Vocabulary size: 18719 words
@@ -1081,7 +1112,7 @@ Let's look at the `most_similar` results. On its own — without any vocabularie
 - `теннис` - Roland (**0.53**) (The model has learned "Roland Garros")
 - `футбол` - торпедомиасс, сетанта (Sponsors and broadcasters frequently mentioned in the context of football on VK)
 
-### Exploratory Data Analysis (EDA) for Word2Vec
+### 3.2. Exploratory Data Analysis (EDA) for Word2Vec, visualization with PCA, t-SNE and UMAP
 The model successfully matched all 18,719 words with their **dominant categories**.
 ```bash
 Word distribution by categories:
@@ -1108,7 +1139,7 @@ But let's compare the **distribution of Texts and Unique words in Word2Vec** by 
 
 The color-coding in the second chart instantly reveals the "density" of the vocabulary: **the green bars** (`boardgames`, `athletics`) represent categories where TF-IDF performs perfect, while the **red** ones (`esports`, `football`) are areas where even complex models struggle.
 
-### Word2Vec visualization with PCA
+#### Word2Vec visualization with PCA
 
 ![Word2Vec Embeddings: PCA Visualization](plots/w2v_pca_2d.png)
 The plot shows **a single large cloud with no distinct clusters**. This is perfectly normal for PCA.
@@ -1120,7 +1151,7 @@ The plot shows **a single large cloud with no distinct clusters**. This is perfe
 
 *A global structure exists, but it is not clearly defined.*
 
-### Word2Vec visualization with t-SNE
+#### Word2Vec visualization with t-SNE
 
 ![Word2Vec Embeddings: t-SNE Visualization](plots/w2v_tsne_2d.png)
 The graph shows **distinct, isolated clusters** in the corners and along the periphery:
@@ -1136,7 +1167,7 @@ The graph shows **distinct, isolated clusters** in the corners and along the per
 
 **But t-SNE has a critical flaw:** the distances between clusters are meaningless. The fact that `basketball` is far from `tennis` **does not mean that they are very different**. This is an artifact of the algorithm.
 
-### Word2Vec visualization with UMAP
+#### Word2Vec visualization with UMAP
 
 ![Word2Vec Embeddings: UMAP Visualization](plots/w2v_umap_2d.png)
 **Key observation:** *Semantic proximity of categories*
@@ -1156,7 +1187,7 @@ UMAP revealed that `Word2Vec` has learned **high-quality embeddings**:
 
 This means that if we feed these embeddings into a **Logistic Regression** model, the model will be able to easily separate the categories based on their distinct clusters.
 
-### Word2Vec Embeddings. Model training and comparison (Logistic Regression)
+### 3.3. Word2Vec Embeddings. Model training and comparison (Logistic Regression)
 **Word2Vec embeddings extraction**
 ```bash
 2026-11-26 02:35:45,033 - INFO - Embeddings extracted: (28619, 128)
@@ -1203,7 +1234,7 @@ weighted avg       0.80      0.79      0.79      5724
 3. **Training speed - much faster than BiLSTM**
 `Word2Vec + LR` took **5 seconds** to train, compared to **90 minutes** for `BiLSTM`, while sacrificing only 0.56% in accuracy. This is an ideal trade-off for a production environment.
 
-### Inference analysis
+#### Inference analysis
 ```bash
 | Test      | Prediction | Confidence | Comment                          |
 |-----------|------------|------------|----------------------------------|
@@ -1213,7 +1244,7 @@ weighted avg       0.80      0.79      0.79      5724
 | Garbage   | Rejected   | 0.00%      | Preprocessing filter worked      |
 ```
 
-### Selection of the model after Word2Vec
+#### Selection of the model after Word2Vec
 Let’s compare this with previous experiments:
 ```bash
 | Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
@@ -1227,7 +1258,7 @@ Let’s compare this with previous experiments:
 | CatBoost            | TF-IDF + TruncatedSVD | 150    | 69.41%         | ~1.5 min      | -         |
 ```
 
-### Key Findings and Model Selection for Production
+#### Key Findings and Model Selection for Production
 1. **Word2Vec + LR - the best balance of Accuracy and Training time**
 - **79.16% Accuracy** with just **5 seconds of Training time**
 - Outperformed **E5 + LR** by 3.44% (79.16% vs 75.72%) - domain-specific embeddings are superior to general-purpose ones
@@ -1242,7 +1273,7 @@ but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
 
 **Conclusion**: For production environments with a strict cutoff threshold (< 30%), it is better to use **TF-IDF or E5**. For a threshold of < 50%, **Word2Vec + LR** is a suitable choice.
 
-### Word2Vec Embeddings. Model training and comparison (LSTM (frozen embeddings))
+### 3.4. Word2Vec Embeddings. Model training and comparison (LSTM (frozen embeddings))
 
 ```bash
 2026-12-01 02:09:43,286 - INFO -    Training
@@ -1272,7 +1303,7 @@ but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
 
 **Final accuracy (Word2Vec Embeddings + LSTM (frozen embeddings))**: 82.74%
 
-### Inference analysis
+#### Inference analysis
 ```bash
 | Test      | Prediction | Confidence | Comment                                                       |
 |-----------|------------|------------|---------------------------------------------------------------|
@@ -1282,7 +1313,7 @@ but better than **BiLSTM** (57.2%) and **FCN** (40.9%).
 | Garbage   | Rejected   | 0.00%      | Preprocessing filter worked                                   |
 ```
 
-### Selection of the model after Word2Vec
+#### Selection of the model after Word2Vec
 Let’s compare this with previous experiments:
 ```bash
 | Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
@@ -1302,7 +1333,7 @@ Let’s compare this with previous experiments:
 - *A balance between speed and quality* - Word2Vec + LR (79.16%, 5 сек)
 - *OOD detection* - E5 + CatBoost (13.3%) or TF-IDF + LR (16.2%)
 
-### Key Findings and Model Selection for Production
+#### Key Findings and Model Selection for Production
 1. **Frozen domain-specific embeddings > Trainable embeddings**
 `Word2Vec + LSTM` (82.74%) **outperformed** `BiLSTM` with trainable embeddings (79.72%) by +3.02%. This demonstrates that embeddings pre-trained on domain-specific data are more robust and less prone to overfit
 2. **Word2Vec + LSTM - the new leader**
@@ -1332,7 +1363,7 @@ Each of these 312 columns is not merely a random number, but a coordinate repres
 
 ### Training models on BERT embeddings (rubert-tiny2): Logistic Regression vs CatBoost
 
-**Hypothesis:** The small, distilled model `rubert-tiny2` (11.8M parameters) will perform comparably to E5-small (118M parameters), given its specialization in the Russian language.
+**Hypothesis 1:** The small, distilled model `rubert-tiny2` (11.8M parameters) will perform comparably to E5-small (118M parameters), given its specialization in the Russian language.
 
 **Logistic Regression**
 ```bash
@@ -1389,7 +1420,121 @@ weighted avg       0.59      0.59      0.59      5724
 2026-12-06 01:51:20,007 - INFO - CatBoost + BERT Accuracy:            0.5879 (58.79%)
 ```
 
+Let’s compare this with previous experiments:
+```bash
+| Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
+| Word2Vec + BiLSTM   | Word2Vec (frozen)     | 128    | 82.74%         | ~73 min       | 18.2%     |
+| Logistic Regression | TF-IDF (N-grams)      | 10 000 | 81.29%         | ~3 sec        | 16.2%     |
+| BiLSTM + Attention  | Word Embeddings       | 256×2  | 79.72%         | ~90 min       | 57.2%     |
+| Logistic Regression | Word2Vec              | 128    | 79.16%         | ~5 sec        | 42.6%     |
+| CNN-1D              | Word Embeddings       | 100    | 78.95%         | ~26 min       | 20.7%     |
+| FCN (PyTorch)       | Word Embeddings       | 100    | 77.62%         | ~30 sec       | 40.9%     |
+| Logistic Regression | E5 Embeddings         | 384    | 75.72%         | ~2 sec        | 14.7%     |
+| CatBoost            | E5 Embeddings         | 384    | 72.01%         | ~3.5 min      | 13.3%     |
+| CatBoost            | TF-IDF + TruncatedSVD | 150    | 69.41%         | ~1.5 min      | -         |
+| Logistic Regression | BERT (rubert-tiny2)   | 312    | 60.60%         | ~2 sec        | -         |
+| CatBoost            | BERT (rubert-tiny2)   | 312    | 58.79%         | ~4 min        | -         |
+
+```
+
 **Conclusion:** Distilled models (like `rubert-tiny2`) are not suitable for use as feature extractors. They are optimized for fine-tuning on specific tasks rather than for generating universal embeddings. Feature extraction requires models specifically trained for that purpose (such as `E5`) or large, general-purpose models (like `bert-base-multilingual`).
+
+## 4.2. BERT as feature extractor (bert-base-multilingual-cased)
+
+### Experiment: The Effect of Normalization on "Raw" BERT (bert-base-multilingual-cased) as a feature extractor
+```bash
+2026-12-05 20:41:37,817 - INFO -  Embeddings extracted: (28619, 768)
+2026-12-05 20:41:45,736 - INFO -  BERT Embeddings are saved in: a_data\ab_processed\bert_embedded_train.csv
+2026-12-05 20:41:45,736 - INFO - File size: 264.65 МБ
+2026-12-05 20:41:45,736 - INFO - Statistics:
+2026-12-05 20:41:45,736 - INFO -   Number of texts: 28619
+2026-12-05 20:41:45,736 - INFO -   Embedding dimension: 768
+2026-12-05 20:41:45,736 - INFO -   Columns: oid, category, bert_0...bert_767
+```
+
+### Training models on BERT embeddings via Normalizing embeddings (bert-base-multilingual-cased): Logistic Regression vs CatBoost
+
+**Hypothesis 2:** Normalizing embeddings improves results for all models.
+
+**Logistic Regression**
+```bash
+2026-12-06 19:16:36,971 - INFO -  - Logistic Regression (BERT) - Accuracy: 0.5692 (56.92%)
+2026-12-06 19:16:37,127 - INFO - Classification Report:
+              precision    recall  f1-score   support
+
+   athletics       0.57      0.66      0.61       415
+   autosport       0.68      0.59      0.63       482
+  basketball       0.58      0.56      0.57       392
+  boardgames       0.61      0.73      0.66       404
+      esport       0.44      0.54      0.49       434
+     extreme       0.32      0.48      0.38       441
+    football       0.62      0.50      0.55       446
+      hockey       0.63      0.55      0.59       464
+martial_arts       0.67      0.52      0.58       462
+   motosport       0.62      0.50      0.55       435
+      tennis       0.83      0.72      0.77       469
+  volleyball       0.52      0.47      0.49       443
+winter_sport       0.54      0.60      0.57       437
+
+    accuracy                           0.57      5724
+   macro avg       0.59      0.57      0.57      5724
+weighted avg       0.59      0.57      0.57      5724
+```
+**CatBoost**
+```bash
+2026-12-06 19:24:09,291 - INFO -  - CatBoost (BERT) - Accuracy: 0.5604 (56.04%)
+2026-12-06 19:24:09,449 - INFO - Classification Report:
+              precision    recall  f1-score   support
+
+   athletics       0.57      0.63      0.60       415
+   autosport       0.58      0.55      0.57       482
+  basketball       0.57      0.53      0.55       392
+  boardgames       0.63      0.72      0.67       404
+      esport       0.44      0.57      0.50       434
+     extreme       0.35      0.48      0.41       441
+    football       0.61      0.48      0.54       446
+      hockey       0.60      0.55      0.57       464
+martial_arts       0.62      0.50      0.55       462
+   motosport       0.60      0.51      0.55       435
+      tennis       0.81      0.74      0.77       469
+  volleyball       0.54      0.47      0.50       443
+winter_sport       0.51      0.56      0.53       437
+
+    accuracy                           0.56      5724
+   macro avg       0.57      0.56      0.56      5724
+weighted avg       0.57      0.56      0.56      5724
+```
+
+**Result:** `bert-base-multilingual` achieved 56.92% accuracy on LR - 18% lower than `E5` (75.72%) and only 56.04% on CatBoost - 19% lower than `E5`.
+```bash
+2026-12-06 19:24:09,497 - INFO - Logistic Regression + BERT Accuracy: 0.5692 (56.92%)
+2026-12-06 19:24:09,497 - INFO - CatBoost + BERT Accuracy:            0.5604 (56.04%)
+```
+
+**Results:**
+- `rubert-tiny2` [CLS] without normalization: 65.92%
+- `rubert-tiny2` [CLS] with normalization: 63.59% (-2.3%)
+- `bert-base-multilingual` [CLS] with normalization: 56.92% (-9% compared to `rubert-tiny2`)
+
+**Conclusion:** Normalization is detrimental to "raw" BERT embeddings because it destroys information regarding the "strength" of features - information that `Logistic regression` (LR) relies on for classification. Normalization is only beneficial for models specifically fine-tuned for embedding extraction (such as `E5` or `SentenceTransformer`), where contrastive learning optimizes the model specifically for normalized vectors.
+
+### Training models on BERT embeddings without Normalizing embeddings (bert-base-multilingual-cased): Logistic Regression vs CatBoost
+
+**Hypothesis 3:** Without normalization, `bert-base-multilingual` will yield a result close to that of `E5` (75.72%) - perhaps slightly lower, given that `E5` has been specifically fine-tuned for feature extraction.
+
+**Result:** without normalization `bert-base-multilingual` achieved 63.59% accuracy on LR - 13% lower than `E5` (75.72%) and only 56.18% on CatBoost - 19% lower than `E5`.
+```bash
+2026-12-06 22:16:35,991 - INFO - Logistic Regression + BERT Accuracy: 0.6359 (63.59%)
+2026-12-06 22:16:35,991 - INFO - CatBoost + BERT Accuracy:            0.5618 (56.18%)
+```
+
+**Results for bert-base-multilingual-cased:**
+- [CLS] with normalization: 56.92%
+- [CLS] without normalization: 63.59%
+
+**Conclusion:** Model size does not guarantee the quality of embeddings. `E5` has been specifically fine-tuned via contrastive learning for embedding extraction, which yields a 12% improvement in accuracy compared to "raw" BERT - even when the BERT model is 1.5 times larger.
+
+**Practical recommendation:** For feature extraction, use specialized models (such as `E5` or `SentenceTransformer`) rather than "raw" transformers like `BERT`.
 
 ## Tech
 - 'Python 3.10+'
@@ -1399,4 +1544,7 @@ weighted avg       0.59      0.59      0.59      5724
 - 'sentence_transformers'
 - 'torch', 'torchtext'
 - 'umap-learn'
+
+
+[⬆️ Наверх](#содержание)
 

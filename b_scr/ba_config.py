@@ -74,7 +74,7 @@ W2V_WORKERS = 1 # Количество потоков
 W2V_SEED = 42 # Фиксация генератора случайных чисел
 
 # BERT параметры
-BERT_MODEL_NAME = 'cointegrated/rubert-tiny2'  # или 'bert-base-multilingual-cased'
+BERT_MODEL_NAME = 'bert-base-multilingual-cased'  # 'cointegrated/rubert-tiny2' или 'bert-base-multilingual-cased'
 BERT_MAX_LENGTH = 128
 BERT_BATCH_SIZE = 32
 
