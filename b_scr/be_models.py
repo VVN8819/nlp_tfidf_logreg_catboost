@@ -31,7 +31,7 @@ def evaluate_and_save_model(model, model_name, X_val, y_val, model_path):
     
     # Сохранение
     os.makedirs(ba_config.MODELS_PATH, exist_ok=True)
-    if model_name == 'CatBoost':
+    if isinstance(model, CatBoostClassifier):
         model.save_model(model_path)
     else:
         joblib.dump(model, model_path)

@@ -13,6 +13,7 @@
   - [Architecture Pretrained Embeddings (E5)](#architecture-pretrained-embeddings-e5)
   - [Architecture Deep Learning (FCN, BiLSTM + Attention, CNN-1D)](#architecture-deep-learning-fcn-bilstm--attention-cnn-1d)
   - [Architecture Word2Vec (LR + BiLSTM)](#architecture-word2vec-lr--bilstm)
+  - [Architecture BERT as a Feature Extractor (LR + BiLSTM)](#architecture-bert-as-a-feature-extractor-lr--bilstm)
 - [Project structure](#project-structure)
 - [Part 1. EDA for TF-IDF and Embeddings](#part-1-eda-for-tf-idf-and-embeddings)
   - [1.1. Analysis of the target variable (Classes)](#11-analysis-of-the-target-variable-classes)
@@ -71,7 +72,7 @@
 - [x] Word2Vec + LSTM (frozen embeddings) inference (`er_run_inference_w2v_lstm.py`)
 - [x] BERT Embeddings extraction (`bl_bert_extractor.py` -> `es_extract_bert_embeddings.py`)
 - [x] BERT training (`et_train_bert_embeddings.py`)
-- [ ] BERT Inference (`bm_bert_inference.py` -> `eu_run_inference_bert.py`)
+- [x] BERT Inference (`bm_bert_inference.py` -> `eu_run_inference_bert.py`)
 - [ ] Final documentation
 
 # Sports Text Classifier 
@@ -128,7 +129,7 @@ python e_scripts/ei_train_bilstm_rnn.py
 # Training CNN
 python e_scripts/ek_train_cnn.py
 
-# Training models using BERT embeddings (rubert-tiny2)
+# Training models using BERT embeddings (rubert-tiny2/bert-base-multilingual-cased)
 # Extracting embeddings from cleaned texts
 # The result will be saved to a_data/ab_processed/bert_embedded_train.csv
 python e_scripts/es_extract_bert_embeddings.py
@@ -150,6 +151,9 @@ python e_scripts/ej_run_inference_rnn.py
 
 # Testing Deep Learning (CNN) model inference
 python e_scripts/el_run_inference_cnn.py
+
+# Testing BERT model inference
+python e_scripts/eu_run_inference_bert.py
 
 # Training Word2Vec + Logistic Regression:
 # 1. Train Word2Vec model on sports texts
@@ -462,6 +466,75 @@ graph TD
     RunInferenceBiLSTM -.->|"33. Category + Confidence"| RunInferenceBiLSTM
 ```
 
+## Architecture BERT as a Feature Extractor (LR + BiLSTM)
+```mermaid
+graph TD
+    %% Стили
+    classDef data fill:#f9f2f4,stroke:#c7254e,stroke-width:2px,rx:5,ry:5
+    classDef module fill:#e8f4f8,stroke:#2980b9,stroke-width:2px,rx:5,ry:5
+    classDef script fill:#fff2cc,stroke:#d6b656,stroke-width:2px,rx:5,ry:5
+    classDef model fill:#e2f0d9,stroke:#548235,stroke-width:2px,rx:5,ry:5
+    classDef notebook fill:#f0e6ff,stroke:#8e44ad,stroke-width:2px,rx:5,ry:5
+
+    %% ===== УЗЛЫ: ДАННЫЕ =====
+    ProcessedData[(" a_data/ab_processed/<br/>preprocessed_train.csv")]:::data
+    BertModel[(" HuggingFace:<br/>bert-base-multilingual-cased<br/>(178M params, 768-dim)")]:::model
+    EmbeddedData[(" a_data/ab_processed/<br/>bert_embedded_train.csv<br/>(768 features)")]:::data
+
+    %% ===== УЗЛЫ: МОДУЛИ (b_scr) =====
+    Preprocessing[" b_scr/bc_preprocessing.py<br/>Cleaning + lemmatization<br/>(spaCy + NLTK)"]:::module
+    BertExtractor[" b_scr/bl_bert_extractor.py<br/>AutoTokenizer + AutoModel<br/>[CLS] token, NO normalization"]:::module
+    BertInference[" b_scr/bm_bert_inference.py<br/>Global BERT model loaded<br/>+ predict_single_text_bert()"]:::module
+    Models[" b_scr/be_models.py<br/>Logistic Regression<br/>+ CatBoost (isinstance check)"]:::module
+
+    %% ===== УЗЛЫ: СКРИПТЫ (e_scripts) =====
+    ExtractBert[" e_scripts/es_extract_bert_embeddings.py"]:::script
+    TrainBert[" e_scripts/et_train_bert_embeddings.py"]:::script
+    RunInferenceBert[" e_scripts/eu_run_inference_bert.py"]:::script
+
+    %% ===== УЗЛЫ: АРТЕФАКТЫ (d_models) =====
+    SavedModelsLR[(" d_models/<br/>logistic_regression_bert.joblib")]:::model
+    SavedModelsCB[(" d_models/<br/>catboost_model_bert.cbm")]:::model
+
+    %% ===== ПОТОК 1: ИЗВЛЕЧЕНИЕ BERT ЭМБЕДДИНГОВ (OFFLINE) =====
+    ProcessedData -->|"1. Reading cleaned texts"| ExtractBert
+    ExtractBert -->|"2. Loading BERT model<br/>(AutoTokenizer + AutoModel)"| BertModel
+    BertModel -->|"3. [CLS] token extraction<br/>(NO normalization, 768-dim)"| ExtractBert
+    ExtractBert -->|"4. Saving embeddings<br/>(batch processing)"| EmbeddedData
+
+    %% ===== ПОТОК 2А: ОБУЧЕНИЕ LOGISTIC REGRESSION =====
+    EmbeddedData -->|"5. Reading bert_embedded_train.csv<br/>(768 features)"| TrainBert
+    TrainBert -->|"6. Splitting train/val<br/>(stratified)"| Models
+    Models -->|"7. Training Logistic Regression<br/>on dense embeddings"| SavedModelsLR
+
+    %% ===== ПОТОК 2Б: ОБУЧЕНИЕ CATBOOST =====
+    EmbeddedData -->|"8. Reading bert_embedded_train.csv<br/>(768 features)"| TrainBert
+    TrainBert -->|"9. Splitting train/val<br/>(stratified)"| Models
+    Models -->|"10. Training CatBoost<br/>on dense embeddings"| SavedModelsCB
+
+    %% ===== ПОТОК 3А: ИНФЕРЕНС BERT + LOGISTIC REGRESSION =====
+    RunInferenceBert -.->|"Receives new raw text"| BertInference
+    BertInference -.->|"11. preprocess_text()"| Preprocessing
+    Preprocessing -.->|"12. Cleaned text"| BertInference
+    BertInference -.->|"13. Global BERT model<br/>(loaded once at import)"| BertModel
+    BertModel -.->|"14. [CLS] token extraction<br/>(NO normalization)"| BertInference
+    BertInference -.->|"15. 768-dim vector"| BertInference
+    BertInference -.->|"16. Load logistic_regression_bert.joblib"| SavedModelsLR
+    SavedModelsLR -.->|"17. predict_proba()"| BertInference
+    BertInference -.->|"18. Category + Confidence"| RunInferenceBert
+
+    %% ===== ПОТОК 3Б: ИНФЕРЕНС BERT + CATBOOST =====
+    RunInferenceBert -.->|"Receives new raw text"| BertInference
+    BertInference -.->|"19. preprocess_text()"| Preprocessing
+    Preprocessing -.->|"20. Cleaned text"| BertInference
+    BertInference -.->|"21. Global BERT model<br/>(loaded once at import)"| BertModel
+    BertModel -.->|"22. [CLS] token extraction<br/>(NO normalization)"| BertInference
+    BertInference -.->|"23. 768-dim vector"| BertInference
+    BertInference -.->|"24. Load catboost_model_bert.cbm"| SavedModelsCB
+    SavedModelsCB -.->|"25. predict_proba()"| BertInference
+    BertInference -.->|"26. Category + Confidence"| RunInferenceBert
+```
+
 ## Project structure
 ```bash
 nlp_tfidf_logreg_catboost/
@@ -472,7 +545,8 @@ nlp_tfidf_logreg_catboost/
 │   ├── ab_processed/                # Processed data
 │   │   ├── preprocessed_train.csv      # Cleaned text after preprocessing
 │   │   ├── embedded_train.csv          # E5 embeddings (384 features)
-│   │   └── w2v_embedded_train.csv      # Word2Vec embeddings (128 features)
+│   │   ├── w2v_embedded_train.csv      # Word2Vec embeddings (128 features)
+│   │   └── bert_embedded_train.csv     # BERT embeddings (768 features)
 │   └── ac_eda_data/                 # Distribution analysis
 │       ├── text_category_counts.csv    # Text distribution by categories
 │       └── word_category_counts.csv    # Word distribution by categories
@@ -488,7 +562,9 @@ nlp_tfidf_logreg_catboost/
 │   ├── bh_inference_embeddings.py      # Embeddings Inference: making predictions on new data
 │   ├── bi_data_loader_dl.py            # DataLoader for Deep Learning model
 │   ├── bj_models_dl.py                 # Deep Learning Model Architectures for Text Classification
-│   └── bk_training_utils.py            # Utilities for training deep learning models
+│   ├── bk_training_utils.py            # Utilities for training deep learning models
+│   ├── bl_bert_extractor.py            # Extracting BERT embeddings
+│   └── bm_bert_inference.py            # BERT Embeddings Inference
 │
 ├── c_notebooks/                     #  Jupyter-notebooks for research
 │   ├── logs/                        # Script execution logs
@@ -513,7 +589,9 @@ nlp_tfidf_logreg_catboost/
 │   ├── word2vec_sports.model           # Word2Vec model trained
 │   ├── w2v_logistic_regression.joblib  # Word2Vec + LR model trained for inference
 │   ├── w2v_lstm_model.pt               # Word2Vec + LSTM model weights
-│   └── w2v_lstm_vocabulary.pt          # Word2Vec + LSTM mode dictionary and class mapping
+│   ├── w2v_lstm_vocabulary.pt          # Word2Vec + LSTM mode dictionary and class mapping
+│   ├── logistic_regression_bert.joblib # BERT + LR model trained for inference
+│   └── catboost_model_bert.cbm         # BERT + CatBoost model trained for inference
 │
 ├──  e_scripts/                       # Entry points
 │   ├── ea_train_logistic_regression.py # Training Logistic Regression
@@ -533,7 +611,10 @@ nlp_tfidf_logreg_catboost/
 │   ├── eo_train_w2v_lr.py              # training Word2Vec + LR
 │   ├── ep_run_inference_w2v.py         # inference Word2Vec + LR
 │   ├── eq_train_w2v_lstm.py            # training Word2Vec + LSTM
-│   └── er_run_inference_w2v_lstm.py    # inference Word2Vec + LSTM
+│   ├── er_run_inference_w2v_lstm.py    # inference Word2Vec + LSTM
+│   ├── es_extract_bert_embeddings.py   # Extracting BERT embeddings from cleaned texts
+│   ├── et_train_bert_embeddings.py     # training LR and CatBoost on BERT embeddings
+│   └── eu_run_inference_bert.py        # inference on BERT embeddings + OOD check
 │
 ├── plots/                           #  Visualizations from EDA
 │   ├── dl_text_lengths.png             # Text lengths for Deep Learning
@@ -1534,7 +1615,22 @@ weighted avg       0.57      0.56      0.56      5724
 
 **Conclusion:** Model size does not guarantee the quality of embeddings. `E5` has been specifically fine-tuned via contrastive learning for embedding extraction, which yields a 12% improvement in accuracy compared to "raw" BERT - even when the BERT model is 1.5 times larger.
 
-**Practical recommendation:** For feature extraction, use specialized models (such as `E5` or `SentenceTransformer`) rather than "raw" transformers like `BERT`.
+### Experiment: "Raw" BERT for feature extraction
+
+**Hypothesis:** A large, general-purpose model (`bert-base-multilingual`, 178M parameters) will yield results that are either better than or comparable to those of a specialized model (`E5-small`, 118M parameters).
+
+**Results:**
+- `E5-small` (specialized): 75.72% accuracy, 14.7% OOD confidence
+- `bert-base-multilingual` (general-purpose): 63.59% accuracy, 29.8% OOD confidence
+
+**Conclusion:**
+1. **Model size does not guarantee the quality of embeddings.** E5 has been specifically fine-tuned via contrastive learning for embedding extraction, which yields a 12% improvement in accuracy compared to "raw" BERT.
+
+2. **"Raw" BERT is unsuitable for feature extraction.** Even with appropriate pooling (e.g., using the [CLS] token) and without normalization, the model fails to produce high-quality, universal embeddings for classification tasks.
+
+3. **Out-of-distribution (OOD) detection performs well.** Despite low accuracy, the model "honestly" reflects its low confidence when presented with irrelevant texts (e.g., 29.8% confidence for the "café" category).
+
+**Practical Recommendation:** For feature extraction, use specialized models (such as `E5` or `SentenceTransformer`) rather than "raw" transformers like `BERT`.
 
 ## Tech
 - 'Python 3.10+'
