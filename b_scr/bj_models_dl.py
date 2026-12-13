@@ -7,6 +7,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from transformers import AutoModelForSequenceClassification
 from . import ba_config
 
 class TextFCN(nn.Module):
@@ -278,6 +279,36 @@ class TextLSTMFrozen(nn.Module):
         out = self.fc(context_vec) # (batch_size, num_classes)
         
         return out
+    
+class BertClassifier(nn.Module):
+    """
+    BERT для классификации текстов (Fine-tuning).
+    Использует AutoModelForSequenceClassification, которая автоматически 
+    добавляет линейный слой (голову) поверх [CLS] токена.
+    """
+    def __init__(self, model_name: str, num_classes: int):
+        super().__init__()
+        
+        # Загружаем предобученный BERT с классификационной головой
+        self.bert = AutoModelForSequenceClassification.from_pretrained(
+            model_name,
+            num_classes=num_classes,
+            ignore_mismatched_sizes=True
+        )
+        
+    def forward(self, input_ids, attention_mask):
+        """
+        input_ids: (batch_size, seq_length)
+        attention_mask: (batch_size, seq_length)
+        """
+        # BERT автоматически извлекает [CLS], пропускает через голову и возвращает logits
+        outputs = self.bert(
+            input_ids=input_ids,
+            attention_mask=attention_mask
+        )
+        
+        # outputs.logits имеет форму (batch_size, num_classes)
+        return outputs.logits
         
 
 

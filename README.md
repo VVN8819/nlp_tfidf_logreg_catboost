@@ -73,6 +73,7 @@
 - [x] BERT Embeddings extraction (`bl_bert_extractor.py` -> `es_extract_bert_embeddings.py`)
 - [x] BERT training (`et_train_bert_embeddings.py`)
 - [x] BERT Inference (`bm_bert_inference.py` -> `eu_run_inference_bert.py`)
+- [ ] Fine-tuning BERT (`ev_train_bert_finetune.py`)
 - [ ] Final documentation
 
 # Sports Text Classifier 

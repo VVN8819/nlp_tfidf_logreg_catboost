@@ -3,6 +3,7 @@
 """
 Модуль для предобработки (очистки и лемматизации) текста.
 Правила очистки основаны на EDA датасета Russian Social Media Text Classification.
+Легкая очистка текста специально для BERT.
 """
 
 import re
@@ -102,6 +103,31 @@ def preprocess_text(text: str) -> str:
     # 10. Сборка
     return ' '.join(tokens)
     
+def light_preprocess_for_bert(text: str) -> str:
+    """
+    Легкая очистка текста специально для BERT.
+    Сохраняет морфологию и стоп-слова, приводит к нижнему регистру, удаляет явный шум:
+    HTML-теги, URL-ссылки, упоминания (@username), мусор "33".
+    """
+    if not isinstance(text, str):
+        return ""
+    
+    # 1. Нижний регистр
+    text = text.lower()
+    
+    # 2. Удаление артефакта "33" и одиночных цифр
+    text = re.sub(r'\b33\b', '', text)
+    text = re.sub(r'\b\d\b', '', text)
+    
+    # 3. Удаление ссылок и упоминаний
+    text = re.sub(r'https?://\S+', '', text)
+    text = re.sub(r'www\.\S+', '', text)
+    text = re.sub(r'@\w+', '', text)
+    
+    # 4. Удаление лишних пробелов
+    text = re.sub(r'\s+', ' ', text).strip()
+    
+    return text
     
     
 

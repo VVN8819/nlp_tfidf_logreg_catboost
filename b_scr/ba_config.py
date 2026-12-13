@@ -77,4 +77,5 @@ W2V_SEED = 42 # Фиксация генератора случайных чис�
 BERT_MODEL_NAME = 'bert-base-multilingual-cased'  # 'cointegrated/rubert-tiny2' или 'bert-base-multilingual-cased'
 BERT_MAX_LENGTH = 128
 BERT_BATCH_SIZE = 32
+BERT_LEARNING_RATE = 2e-5
 
