@@ -12,7 +12,8 @@ import torch.nn as nn
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 from torch.utils.data import Dataset, DataLoader
-from transformers import AutoTokenizer, AdamW
+from transformers import AutoTokenizer
+from torch.optim import AdamW
 
 # Добавляем корень проекта в пути
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

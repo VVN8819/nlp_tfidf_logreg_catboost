@@ -292,7 +292,7 @@ class BertClassifier(nn.Module):
         # Загружаем предобученный BERT с классификационной головой
         self.bert = AutoModelForSequenceClassification.from_pretrained(
             model_name,
-            num_classes=num_classes,
+            num_labels=num_classes,
             ignore_mismatched_sizes=True
         )
         
