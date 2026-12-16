@@ -1,6 +1,6 @@
 # nlp_tfidf_logreg_catboost
 
-![Status](https://img.shields.io/badge/Status-Work%20in%20progress-yellow?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-Work%20done-green?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge)
 
 ## Содержание
@@ -1638,7 +1638,7 @@ weighted avg       0.57      0.56      0.56      5724
 
 **Practical Recommendation:** For feature extraction, use specialized models (such as `E5` or `SentenceTransformer`) rather than "raw" transformers like `BERT`.
 
-## 4.3. BERT Fine-tuning: Architecture and Proof of Concept
+## 4.3. BERT Fine-tuning: Architecture and Proof of Concept (bert-base-multilingual-cased)
 
 Unlike using BERT as a `frozen feature extractor`, the proper approach to transformers is `fine-tuning` them for a specific classification task.
 
@@ -1651,6 +1651,22 @@ Unlike using BERT as a `frozen feature extractor`, the proper approach to transf
 2026-12-15 02:51:01,800 - INFO - Epoch 1: Train Loss: 1.2554, Train Acc: 0.6234 | Val Loss: 0.8102, Val Acc: 0.7600
 ```
 **76.00% validation accuracy after just ONE epoch**
+
+```bash
+| Model               | Vectorizer            | Size   | Accuracy (Val) | Training time | OOD Conf. |
+| Word2Vec + BiLSTM   | Word2Vec (frozen)     | 128    | 82.74%         | ~73 min       | 18.2%     |
+| Logistic Regression | TF-IDF (N-grams)      | 10 000 | 81.29%         | ~3 sec        | 16.2%     |
+| BiLSTM + Attention  | Word Embeddings       | 256×2  | 79.72%         | ~90 min       | 57.2%     |
+| Logistic Regression | Word2Vec              | 128    | 79.16%         | ~5 sec        | 42.6%     |
+| CNN-1D              | Word Embeddings       | 100    | 78.95%         | ~26 min       | 20.7%     |
+| FCN (PyTorch)       | Word Embeddings       | 100    | 77.62%         | ~30 sec       | 40.9%     |
+| BERT Fine-tuning PoC| BERT                  | 768    | 76.00%         | ~2.5 h/epoch  | N/A       |
+| Logistic Regression | E5 Embeddings         | 384    | 75.72%         | ~2 sec        | 14.7%     |
+| CatBoost            | E5 Embeddings         | 384    | 72.01%         | ~3.5 min      | 13.3%     |
+| CatBoost            | TF-IDF + TruncatedSVD | 150    | 69.41%         | ~1.5 min      | -         |
+| Logistic Regression | BERT (rubert-tiny2)   | 312    | 60.60%         | ~2 sec        | -         |
+| CatBoost            | BERT (rubert-tiny2)   | 312    | 58.79%         | ~4 min        | -         |
+```
 
 ### Architectural Decisions (Production-Ready):
 For this implementation, a `BertClassifier` module was created based on `AutoModelForSequenceClassification`, which:
